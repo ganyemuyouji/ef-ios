@@ -66,7 +66,6 @@ class PlayerViewController: UIViewController {
         view.addGestureRecognizer(tapGesture)
 
         pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch))
-        pinchGesture.numberOfTouchesRequired = 2
         view.addGestureRecognizer(pinchGesture)
 
         longPressGesture = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress))
@@ -182,7 +181,7 @@ class PlayerViewController: UIViewController {
                 }
                 c.showChoices(choices) { [weak self] index in
                     EfFFI.shared.selectChoice(index)
-                    _ = self?.renderer.advanceScript()
+                    _ = self?.advanceScript()
                 }
             }
 

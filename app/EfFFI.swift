@@ -22,8 +22,9 @@ final class EfFFI {
             // 将 [String] 转成 const char* const* 数组（短生命周期，仅本次调用）
             var cPaths = ptr.map { $0.withCString { strdup($0) } }
             defer { cPaths.forEach { free($0) } }
-            cPaths.withUnsafeBufferPointer { cPtr in
-                ef_runtime_set_archives(rt, cPtr.baseAddress, cPaths.count)
+            let cArray: [UnsafePointer<CChar>?] = cPaths.map { $0.map { UnsafePointer<CChar>($0) } }
+            cArray.withUnsafeBufferPointer { buf in
+                ef_runtime_set_archives(rt, buf.baseAddress, Int32(cArray.count))
             }
         }
     }

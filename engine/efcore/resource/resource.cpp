@@ -11,7 +11,7 @@ namespace resource {
 
 namespace {
 
-[[noreturn]] void not_implemented(const char* fmt) {
+[[noreturn]] [[maybe_unused]] void not_implemented(const char* fmt) {
     throw DecodeError(std::string("未实现解码器: ") + fmt);
 }
 
@@ -70,7 +70,7 @@ std::uint32_t read_be32(const std::uint8_t* p) {
     return ((std::uint32_t)p[0] << 24) | ((std::uint32_t)p[1] << 16) |
            ((std::uint32_t)p[2] << 8) | (std::uint32_t)p[3];
 }
-std::uint16_t read_be16(const std::uint8_t* p) {
+[[maybe_unused]] std::uint16_t read_be16(const std::uint8_t* p) {
     return ((std::uint16_t)p[0] << 8) | (std::uint16_t)p[1];
 }
 

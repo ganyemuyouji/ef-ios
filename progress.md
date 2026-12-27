@@ -134,8 +134,9 @@
 8. [x] git 仓库就绪（2026-12-27 晚）：.gitignore（排除 import//build//tools/zig//tools/thirdparty/
    /work_*/临时包）+ .gitattributes（全仓库强制 LF，防 .sh 以 CRLF 检出后在 macOS bash 报错）+
    首次提交 014fc4b（51 个纯文本文件，无任何版权资产/二进制入库）。
-   下一步：用户在 github.com/new 建仓库 → git remote add origin … && git push -u origin main →
-   Actions 出 EfApp-unsigned-ipa → Sideloadly 侧载。注意 Swift 侧从未编译过，首轮 CI 预计还要修 1-3 轮。
+   已推送（2026-12-27）：origin = https://github.com/ganyemuyouji/ef-ios.git，main → origin/main 成功。
+   下一步：GitHub Actions 跑 EfApp-unsigned-ipa → Sideloadly 侧载。注意 Swift 侧从未编译过，
+   首轮 CI 预计还要修 1-3 轮（本会话负责盯 Actions 日志并修错）。
 
 ### 断点位置
 **已突破并修正（2026-12-26 新会话）**：fuckpaz.exe（exef2paz v1.22r5 改版）逐序号实测
@@ -148,3 +149,30 @@
   "error: offset … outside" 或 "don't know encryption key"，也可能静默 0 文件。
 - .sc 编码 = GBK（UTF-8/SJIS/Big5 均失败）。
 - iOS 端直接读解包后明文资产，无需设备端解密。
+### CI 状态（2026-12-27 深夜，新会话续跑）
+- origin = https://github.com/ganyemuyouji/ef-ios.git（公开仓库，SHA-1，默认分支 main）
+- 首次 push（014fc4b+904ef2d）**未触发** workflow（GitHub 确认收到 push，runs=0，原因未查明；
+  workflow 本身解析正常 state=active、路径过滤匹配）。追加注释行 5e362d6 再推 → 触发成功。
+- run 52126666038（sha 5e362d6）queued，待首轮结果；Swift 侧从未编译，预计要修 1-3 轮。
+- 环境备注：本机 curl 访问 api.github.com 必须加 --ssl-no-revoke（schannel 吊销检查报错）；
+  gh CLI 未安装，用 GitHub 公开 REST API + python -I 解析。Windows Python 读不到 /tmp，用管道传数据。
+- 首轮 run 52126666038 失败原因（check-runs annotations 实证）：GitHub macOS arm64 托管 runner
+  容量不足，"not acquired by Runner even after multiple attempts"——非代码问题，零 step 执行。
+  诊断路径：jobs API → check-runs API → annotations API（均匿名可读；logs 接口 403 需认证）。
+- 重试：dcdbb38 触发 run 52129292187（queued）。若再遇容量失败，继续重试或换时段。
+- 第2轮 52129292187 同因容量不足失败（零 step）。UTC 周六晚高峰 arm64 池拥塞。
+- 第3轮 run 52131744694（6181427）queued。若再失败：
+  计划B = 等 1-2 小时错峰后用 run 页面 "Re-run all jobs" 按钮（无需新提交）；
+  计划C = 换 runs-on: macos-13（Intel 池，通常不挤，但只有 Xcode 15/iOS 17 SDK，
+  需把 project.yml 部署目标降到 17.0 且验证代码不依赖 iOS 18 API）。
+- 教训：匿名 API 限流 60 次/小时/IP，25 秒轮询很快烧完（第3轮 watcher 因 KeyError 崩溃=限流响应）。
+  新轮询改为每 ~2 分钟一次并容错；查状态前可先打 /rate_limit（不占配额）。
+- 第3轮 52131744694 仍容量失败（零 step）。教训：匿名 API 限流 60/h 会把 25s 轮询烧崩（KeyError），改 2 分钟轮询。
+- 换池实验：macos-14 → 秒败 "configuration 'macos-14-arm64-us-default' is not supported"（镜像已退役，2026）。
+  macos-26（最新 arm64 池，Xcode 17.x）标签有效、正常排队中：run 52136090379（6448477）。
+  判别法：无效标签 ~20s 秒败；有效标签先排队。若 macos-26 抢到 runner，真正 Swift 编译错误才登场。
+- 第5轮 52138441435 抢到 runner，"编译 C++ 引擎"11 秒失败。匿名看不到日志（公开仓库也要登录看 logs），
+  但静态审查抓到根因：build_engine.sh/build_ipa.sh 的 REPO_DIR 用 .. 少一层（gen_project.sh 的 ../.. 才对），
+  ENGINE_DIR 指向不存在的 tools/engine/efcore。已修两脚本 + 工作流加 tee/::error:: annotations 管道
+  （下次失败可匿名读日志尾部）。重推 a155f63 → run 52138725302。
+  注：浏览器自动化可行（IAB 打开 GitHub 页面正常），但日志需登录，annotations 不需要。

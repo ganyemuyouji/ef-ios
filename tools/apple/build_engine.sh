@@ -30,8 +30,12 @@ OBJS=()
 for src in "${SRCS[@]}"; do
   name="$(basename "$src" .cpp).o"
   obj="$BUILD_DIR/$name"
-  echo "[build_engine] 编译 $src -> $obj"
-  $CXX $CXXFLAGS -c "$src" -o "$obj"
+  echo "[build_engine] BEGIN 编译 $src -> $obj"
+  if ! $CXX $CXXFLAGS -c "$src" -o "$obj"; then
+    echo "[build_engine] FAILED $name (exit $?)"
+    exit 1
+  fi
+  echo "[build_engine] OK $name"
   OBJS+=("$obj")
 done
 

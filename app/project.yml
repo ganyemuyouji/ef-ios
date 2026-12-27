@@ -38,6 +38,7 @@ targets:
       - target: EfCore
       - sdk: libz.tbd   # EfCore 的 PNG 解码（resource.cpp）依赖 zlib，静态库需在最终目标链接
     settings:
+      OTHER_LDFLAGS: ["-lz", "-lc++"]
       INFOPLIST_KEY:
         NSHumanReadableCopyright: "个人自用，不分发商业资源"
         UIAppFonts: []  # 如游戏内字体合法，此处嵌入

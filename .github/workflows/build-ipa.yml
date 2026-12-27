@@ -24,7 +24,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26 # macos-14 镜像已退役（not supported）；试最新 macos-26 arm64 池，Xcode 17.x 含 iOS 18+ SDK
+    runs-on: macos-15 # Xcode 16.x，iOS 18 SDK。2026-12-28 凌晨 arm64 全线容量拥塞（15/26 池四连败），错峰重试
     steps:
       - uses: actions/checkout@v4
 

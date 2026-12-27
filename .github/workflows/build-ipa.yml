@@ -60,7 +60,8 @@ jobs:
             -derivedDataPath ../build/ipa/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build > /tmp/xcodebuild.log 2>&1; then
-            grep -E "error: |fatal error|Undefined symbols for architecture" /tmp/xcodebuild.log | head -8 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E "error: |fatal error|Undefined symbols for architecture" /tmp/xcodebuild.log | head -4 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -A15 "Undefined symbols for architecture" /tmp/xcodebuild.log | head -18 | while IFS= read -r l; do echo "::error::$l"; done
             tail -6 /tmp/xcodebuild.log | while IFS= read -r l; do echo "::error::[tail] $l"; done
             exit 1
           fi

@@ -18,9 +18,8 @@ settings:
     # 无手工 Info.plist，由 Xcode 按 INFOPLIST_KEY_* 生成
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_UIRequiresFullScreen: YES
     # Swift 侧经 EfFFI.swift 的 @_silgen_name 直接绑定 C 符号，无需桥接头
-    UIREQUIRED_FULLSCREEN: YES
-    UISUPPORTEDORIENTATIONS: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
     LSSupportsOpeningDocumentsInPlace: YES
     UIFileSharingEnabled: YES
     LSSupportsItunesFileSharing: YES
@@ -42,7 +41,7 @@ targets:
       INFOPLIST_KEY:
         NSHumanReadableCopyright: "个人自用，不分发商业资源"
         UIAppFonts: []  # 如游戏内字体合法，此处嵌入
-        UISupportedInterfaceOrientations~ipad: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+        UISupportedInterfaceOrientations_iPad: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
 
   EfCore:
     type: static-library

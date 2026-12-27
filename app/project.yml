@@ -44,7 +44,7 @@ targets:
         UISupportedInterfaceOrientations_iPad: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
 
   EfCore:
-    type: static-library
+    type: library.static
     platform: iOS
     # archive/paz_archive.cpp 已停用（设备端只读明文资产，PAZ 仅作格式参考）
     sources:

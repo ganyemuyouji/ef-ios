@@ -42,18 +42,29 @@ jobs:
           tail -3 /tmp/engine_build.log
 
       - name: 生成 Xcode 项目
-        run: bash tools/apple/gen_project.sh
+        run: |
+          if ! bash tools/apple/gen_project.sh > /tmp/gen_project.log 2>&1; then
+            grep -Ei "error|fatal|No such|not found" /tmp/gen_project.log | head -6 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -3 /tmp/gen_project.log | while IFS= read -r l; do echo "::error::[tail] $l"; done
+            exit 1
+          fi
+          tail -3 /tmp/gen_project.log
 
       - name: 构建未签名 .app（iPhone 真机 SDK）
         run: |
-          set -euo pipefail
+          set -o pipefail
           cd app
-          xcodebuild -project EfApp.xcodeproj -scheme EfApp \
+          if ! xcodebuild -project EfApp.xcodeproj -scheme EfApp \
             -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath ../build/ipa/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build
+            build > /tmp/xcodebuild.log 2>&1; then
+            grep -E "error: |fatal error" /tmp/xcodebuild.log | head -6 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -3 /tmp/xcodebuild.log | while IFS= read -r l; do echo "::error::[tail] $l"; done
+            exit 1
+          fi
+          grep -E "BUILD SUCCEEDED|warning: " /tmp/xcodebuild.log | tail -5
 
       - name: 打包未签名 IPA
         run: |

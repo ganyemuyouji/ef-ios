@@ -24,7 +24,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15 # Xcode 16.x，iOS 18 SDK
+    runs-on: macos-14 # 换池：macos-15 三连败于容量；macos-14 同为 arm64 且有 Xcode 16（iOS 18 SDK）
     steps:
       - uses: actions/checkout@v4
 

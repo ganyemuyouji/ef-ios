@@ -13,7 +13,7 @@ echo "[build_engine] 输出目录：$OUT_DIR"
 mkdir -p "$BUILD_DIR" "$OUT_DIR"
 
 CXX="${CXX:-clang++}"
-CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -I$ENGINE_DIR/archive -I$ENGINE_DIR/script -I$ENGINE_DIR/resource -I$ENGINE_DIR/runtime"
+CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -I$ENGINE_DIR/archive -I$ENGINE_DIR/script -I$ENGINE_DIR/resource -I$ENGINE_DIR/runtime -I$REPO_DIR/app"
 
 SRCS=(
   "$ENGINE_DIR/script/script_vm.cpp"
@@ -31,9 +31,11 @@ for src in "${SRCS[@]}"; do
   name="$(basename "$src" .cpp).o"
   obj="$BUILD_DIR/$name"
   echo "[build_engine] BEGIN 编译 $src -> $obj"
-  if ! $CXX $CXXFLAGS -c "$src" -o "$obj"; then
-    echo "[build_engine] FAILED $name (exit $?)"
-    exit 1
+  rc=0
+  $CXX $CXXFLAGS -c "$src" -o "$obj" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "[build_engine] FAILED $name (exit $rc)"
+    exit "$rc"
   fi
   echo "[build_engine] OK $name"
   OBJS+=("$obj")

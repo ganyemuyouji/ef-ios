@@ -31,8 +31,14 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+      # 失败时把日志尾部以 ::error:: 逐行写入 annotations（匿名 API 可读，无需登录看日志）
       - name: 编译 C++ 引擎（快速失败信号）
-        run: bash tools/apple/build_engine.sh
+        run: |
+          set -o pipefail
+          bash tools/apple/build_engine.sh 2>&1 | tee /tmp/engine_build.log || {
+            tail -40 /tmp/engine_build.log | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
 
       - name: 生成 Xcode 项目
         run: bash tools/apple/gen_project.sh

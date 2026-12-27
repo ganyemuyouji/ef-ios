@@ -131,6 +131,12 @@
    tests/debug_vm.cpp（Vm 逐指令分发）；runtime.cpp 加 EFDBG 环境变量开关的指令 trace。
    build/ 下有 efsmoke.exe 等产物（免 git，可随时删）。
 
+8. [x] git 仓库就绪（2026-12-27 晚）：.gitignore（排除 import//build//tools/zig//tools/thirdparty/
+   /work_*/临时包）+ .gitattributes（全仓库强制 LF，防 .sh 以 CRLF 检出后在 macOS bash 报错）+
+   首次提交 014fc4b（51 个纯文本文件，无任何版权资产/二进制入库）。
+   下一步：用户在 github.com/new 建仓库 → git remote add origin … && git push -u origin main →
+   Actions 出 EfApp-unsigned-ipa → Sideloadly 侧载。注意 Swift 侧从未编译过，首轮 CI 预计还要修 1-3 轮。
+
 ### 断点位置
 **已突破并修正（2026-12-26 新会话）**：fuckpaz.exe（exef2paz v1.22r5 改版）逐序号实测
 （每个序号独立干净目录复测，排除旧文件干扰）：

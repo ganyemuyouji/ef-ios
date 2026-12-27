@@ -1,0 +1,64 @@
+# build-ipa.yml — 在 GitHub Actions 的 macOS runner 上构建未签名 IPA（无需本地 Mac）
+# 产物：EfApp-unsigned.ipa（artifact 下载后在 Windows 用 Sideloadly 签名侧载到 iPad）
+#
+# 用法：
+#   1. 仓库推到 GitHub（公开仓库 Actions 免费；私有仓库也有免费 macOS 额度）
+#   2. Actions 页面手动触发，或 push 到 main 自动触发
+#   3. 从本次运行页下载 artifact EfApp-unsigned-ipa
+#
+# 为什么不是 build_ipa.sh：那个脚本走 xcarchive + manual signing，无证书必然失败。
+# 这里改用 CODE_SIGNING_ALLOWED=NO 直接 build 出 .app，再手工打包 Payload —— 纯未签名，
+# 交给 Sideloadly 用个人 Apple ID 重签。
+name: build-ipa
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "engine/**"
+      - "tools/apple/**"
+      - ".github/workflows/build-ipa.yml"
+
+jobs:
+  build:
+    runs-on: macos-15 # Xcode 16.x，iOS 18 SDK
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 编译 C++ 引擎（快速失败信号）
+        run: bash tools/apple/build_engine.sh
+
+      - name: 生成 Xcode 项目
+        run: bash tools/apple/gen_project.sh
+
+      - name: 构建未签名 .app（iPhone 真机 SDK）
+        run: |
+          set -euo pipefail
+          cd app
+          xcodebuild -project EfApp.xcodeproj -scheme EfApp \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ../build/ipa/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: 打包未签名 IPA
+        run: |
+          set -euo pipefail
+          mkdir -p build/ipa/Payload
+          cp -R build/ipa/dd/Build/Products/Release-iphoneos/EfApp.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry EfApp-unsigned.ipa Payload
+          ls -lh EfApp-unsigned.ipa
+
+      - name: 上传 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EfApp-unsigned-ipa
+          path: build/ipa/EfApp-unsigned.ipa
+          if-no-files-found: error

@@ -1,0 +1,194 @@
+import UIKit
+import MetalKit
+import AVFoundation
+
+// ef 主游戏页面：Metal 渲染图层/文字/音频，触摸推进、选择肢、菜单
+class PlayerViewController: UIViewController {
+    private var mtkView: MTKView!
+    private lazy var renderer = EfRenderer(controller: self)
+    private var tapGesture: UITapGestureRecognizer!
+    private var pinchGesture: UIPinchGestureRecognizer!
+    private var longPressGesture: UILongPressGestureRecognizer!
+
+    // UI 覆盖层（文字框、选择肢面板、菜单）
+    private let textBox = UITextView()
+    private let choicePanel = UIStackView()
+    private let menuButton = UIButton(type: .system)
+
+    var gamePath: String = ""
+
+    override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+
+    // 启动默认脚本（资产根目录由导入流程通过 EfFFI.setArchives 设置；
+    // 若尚未设置，startScript 会静默失败，后续可在导入后再启动）
+    _ = EfFFI.shared.startScript("300_01")
+
+        // Metal 视图（后续接入 EfRenderer，由 C++ Runtime 驱动）
+        mtkView = MTKView(frame: view.bounds)
+        mtkView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        mtkView.preferredFramesPerSecond = 60
+        view.addSubview(mtkView)
+
+        // 文字框（对话/旁白，简体中文，系统苹方回退）
+        textBox.isEditable = false
+        textBox.isSelectable = false
+        textBox.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        textBox.textColor = .white
+        textBox.font = UIFont.systemFont(ofSize: 22, weight: .regular)
+        textBox.textContainerInset = UIEdgeInsets(top: 24, left: 32, bottom: 24, right: 32)
+        textBox.textAlignment = .natural
+        textBox.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(textBox)
+
+        // 选择肢面板（隐藏直到有选项）
+        choicePanel.axis = .vertical
+        choicePanel.alignment = .fill
+        choicePanel.spacing = 12
+        choicePanel.isHidden = true
+        choicePanel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(choicePanel)
+
+        // 菜单按钮（存档/读档/自动/设置）
+        menuButton.setTitle("≡", for: .normal)
+        menuButton.titleLabel?.font = UIFont.systemFont(ofSize: 28)
+        menuButton.setTitleColor(.white, for: .normal)
+        menuButton.backgroundColor = UIColor.white.withAlphaComponent(0.2)
+        menuButton.layer.cornerRadius = 8
+        menuButton.addTarget(self, action: #selector(openMenu), for: .touchUpInside)
+        menuButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(menuButton)
+
+        // 手势：轻点推进、双指菜单、长按快进
+        tapGesture = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        tapGesture.numberOfTapsRequired = 1
+        view.addGestureRecognizer(tapGesture)
+
+        pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch))
+        pinchGesture.numberOfTouchesRequired = 2
+        view.addGestureRecognizer(pinchGesture)
+
+        longPressGesture = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress))
+        longPressGesture.minimumPressDuration = 0.6
+        view.addGestureRecognizer(longPressGesture)
+
+        // 约束：文字框底部、选择肢居中下方、菜单左上角
+        NSLayoutConstraint.activate([
+            textBox.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 40),
+            textBox.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -40),
+            textBox.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+            textBox.heightAnchor.constraint(equalToConstant: 150),
+
+            choicePanel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 80),
+            choicePanel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -80),
+            choicePanel.bottomAnchor.constraint(equalTo: textBox.topAnchor, constant: -24),
+
+            menuButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
+            menuButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            menuButton.widthAnchor.constraint(equalToConstant: 56),
+            menuButton.heightAnchor.constraint(equalToConstant: 56),
+        ])
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        renderer.updateSize(view.bounds.size)
+    }
+
+    // MARK: - 手势
+    @objc private func handleTap() {
+        // 单指轻点：推进对话（选择肢由面板按钮回调处理）
+        renderer.advanceScript()
+    }
+
+    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
+        // 双指：打开菜单（双指点击/分开）
+        if g.state == .began {
+            openMenu()
+        }
+    }
+
+    @objc private func handleLongPress(_ g: UILongPressGestureRecognizer) {
+        // 长按：快进
+        renderer.setFastForward(g.state == .began)
+    }
+
+    @objc private func openMenu() {
+        // TODO：存档/读档/自动/设置面板
+    }
+
+    // MARK: - 对外驱动（由 EfFFI / C++ Runtime 调用）
+    func showText(_ text: String, speaker: String = "") {
+        choicePanel.isHidden = true
+        let attributed = speaker.isEmpty ? text : "\(speaker)\n\(text)"
+        textBox.text = attributed
+    }
+
+    func showChoices(_ choices: [String], onSelect: @escaping (Int) -> Void) {
+        choicePanel.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (i, c) in choices.enumerated() {
+            let btn = UIButton(type: .system)
+            btn.setTitle(c, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 20)
+            btn.setTitleColor(.white, for: .normal)
+            btn.backgroundColor = UIColor.white.withAlphaComponent(0.15)
+            btn.layer.cornerRadius = 10
+            btn.contentEdgeInsets = UIEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)
+            btn.tag = i
+            btn.addTarget(self, action: #selector(choiceTapped(_:)), for: .touchUpInside)
+            choicePanel.addArrangedSubview(btn)
+        }
+        choicePanel.isHidden = false
+        // 记录回调（简化：单例式）
+        choiceCallback = onSelect
+    }
+
+    private var choiceCallback: ((Int) -> Void)?
+
+    @objc private func choiceTapped(_ sender: UIButton) {
+        choiceCallback?(sender.tag)
+        choicePanel.isHidden = true
+    }
+
+    // 供 Metal 渲染线程调用的占位（后续接入 C++ EfRenderer）
+    final class EfRenderer {
+        weak var controller: PlayerViewController?
+
+        init(controller: PlayerViewController) {
+            self.controller = controller
+        }
+
+        func updateSize(_ size: CGSize) {}
+
+        /// 单次轻点推进：向 C++ Runtime 发起一次 advance，并按结果刷新 UI。
+        /// 返回 true 表示仍在推进中，false 表示已暂停（等待用户/计时）或结束。
+        func advanceScript() -> Bool {
+            guard let c = controller else { return false }
+            let advanced = EfFFI.shared.advance()
+
+            // 显示当前对话文本（若有）
+            if let text = EfFFI.shared.dialogueText, !text.isEmpty {
+                let speaker = EfFFI.shared.dialogueSpeaker ?? ""
+                c.showText(text, speaker: speaker)
+            }
+
+            // 若有选择肢，展示选择面板；选中后记录并再次推进以执行跳转
+            let count = EfFFI.shared.choiceCount
+            if count > 0 {
+                var choices: [String] = []
+                for i in 0..<count {
+                    if let t = EfFFI.shared.choiceText(at: i) { choices.append(t) }
+                }
+                c.showChoices(choices) { [weak self] index in
+                    EfFFI.shared.selectChoice(index)
+                    _ = self?.renderer.advanceScript()
+                }
+            }
+
+            return advanced
+        }
+
+        func setFastForward(_ on: Bool) {}
+    }
+}

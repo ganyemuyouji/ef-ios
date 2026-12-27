@@ -1,0 +1,2 @@
+# 全仓库统一 LF：*.sh 若检出为 CRLF，在 macOS bash 中会因 \r 直接报错
+* text=auto eol=lf

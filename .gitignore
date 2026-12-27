@@ -1,0 +1,33 @@
+# ===== 游戏资产（版权物，约 4.5GB，绝不入库）=====
+import/
+
+# ===== 第三方工具链与源码（体积大，见 tools/smoke_local.sh 说明可重新下载）=====
+tools/zig/
+tools/thirdparty/
+
+# ===== 构建产物 =====
+build/
+*.o
+*.obj
+*.exe
+*.a
+*.lib
+*.pdb
+
+# ===== 会话内临时工作目录 =====
+ref_tmp/
+work_probe/
+work_sys/
+work_fuckpaz/
+
+# ===== Python =====
+__pycache__/
+*.pyc
+
+# ===== ZCode 会话元数据 =====
+.zcode/
+
+# ===== 压缩包（下载物不入库）=====
+*.zip
+*.tar.gz
+*.7z

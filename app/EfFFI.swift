@@ -1,0 +1,125 @@
+import Foundation
+
+// Swift 端对 C++ Runtime 的薄封装，供 PlayerViewController 调用
+final class EfFFI {
+    static let shared = EfFFI()
+
+    private var rt: OpaquePointer?
+
+    private init() {
+        rt = ef_runtime_create()
+    }
+
+    deinit {
+        if let rt = rt {
+            ef_runtime_destroy(rt)
+        }
+    }
+
+    func setArchives(_ paths: [String]) {
+        guard let rt = rt else { return }
+        paths.withUnsafeBufferPointer { ptr in
+            // 将 [String] 转成 const char* const* 数组（短生命周期，仅本次调用）
+            var cPaths = ptr.map { $0.withCString { strdup($0) } }
+            defer { cPaths.forEach { free($0) } }
+            cPaths.withUnsafeBufferPointer { cPtr in
+                ef_runtime_set_archives(rt, cPtr.baseAddress, cPaths.count)
+            }
+        }
+    }
+
+    func startScript(_ name: String) -> Bool {
+        guard let rt = rt else { return false }
+        return ef_runtime_start_script(rt, name) == 1
+    }
+
+    func advance() -> Bool {
+        guard let rt = rt else { return false }
+        return ef_runtime_advance(rt) == 1
+    }
+
+    var dialogueText: String? {
+        guard let rt = rt else { return nil }
+        guard let p = ef_runtime_dialogue_text(rt) else { return nil }
+        return String(cString: p)
+    }
+
+    var dialogueSpeaker: String? {
+        guard let rt = rt else { return nil }
+        guard let p = ef_runtime_dialogue_speaker(rt) else { return nil }
+        return String(cString: p)
+    }
+
+    var choiceCount: Int {
+        guard let rt = rt else { return 0 }
+        return Int(ef_runtime_choice_count(rt))
+    }
+
+    func choiceText(at index: Int) -> String? {
+        guard let rt = rt else { return nil }
+        guard let p = ef_runtime_choice_text(rt, Int32(index)) else { return nil }
+        return String(cString: p)
+    }
+
+    func selectChoice(_ index: Int) {
+        guard let rt = rt else { return }
+        ef_runtime_select_choice(rt, Int32(index))
+    }
+
+    func save(slotId: Int, path: String) -> Bool {
+        guard let rt = rt else { return false }
+        return ef_runtime_save(rt, Int32(slotId), path) == 1
+    }
+
+    func load(slotId: Int, path: String) -> Bool {
+        guard let rt = rt else { return false }
+        return ef_runtime_load(rt, Int32(slotId), path) == 1
+    }
+
+    func setBgmVolume(_ v: Float) {
+        guard let rt = rt else { return }
+        ef_runtime_set_bgm_volume(rt, v)
+    }
+
+    func setSeVolume(_ v: Float) {
+        guard let rt = rt else { return }
+        ef_runtime_set_se_volume(rt, v)
+    }
+
+    func setVoiceVolume(_ v: Float) {
+        guard let rt = rt else { return }
+        ef_runtime_set_voice_volume(rt, v)
+    }
+}
+
+// 导出 C ABI 符号（实际实现在 C++ Runtime 的桥接实现文件中）
+@_silgen_name("ef_runtime_create")
+private func ef_runtime_create() -> OpaquePointer?
+@_silgen_name("ef_runtime_destroy")
+private func ef_runtime_destroy(_ rt: OpaquePointer?)
+@_silgen_name("ef_runtime_set_archives")
+private func ef_runtime_set_archives(_ rt: OpaquePointer?, _ paths: UnsafePointer<UnsafePointer<CChar>?>?, _ count: Int32)
+@_silgen_name("ef_runtime_start_script")
+private func ef_runtime_start_script(_ rt: OpaquePointer?, _ name: UnsafePointer<CChar>?) -> Int32
+@_silgen_name("ef_runtime_advance")
+private func ef_runtime_advance(_ rt: OpaquePointer?) -> Int32
+@_silgen_name("ef_runtime_dialogue_text")
+private func ef_runtime_dialogue_text(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_dialogue_speaker")
+private func ef_runtime_dialogue_speaker(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_choice_count")
+private func ef_runtime_choice_count(_ rt: OpaquePointer?) -> Int32
+@_silgen_name("ef_runtime_choice_text")
+private func ef_runtime_choice_text(_ rt: OpaquePointer?, _ index: Int32) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_select_choice")
+private func ef_runtime_select_choice(_ rt: OpaquePointer?, _ index: Int32)
+@_silgen_name("ef_runtime_save")
+private func ef_runtime_save(_ rt: OpaquePointer?, _ slot: Int32, _ path: UnsafePointer<CChar>?) -> Int32
+@_silgen_name("ef_runtime_load")
+private func ef_runtime_load(_ rt: OpaquePointer?, _ slot: Int32, _ path: UnsafePointer<CChar>?) -> Int32
+@_silgen_name("ef_runtime_set_bgm_volume")
+private func ef_runtime_set_bgm_volume(_ rt: OpaquePointer?, _ v: Float)
+@_silgen_name("ef_runtime_set_se_volume")
+private func ef_runtime_set_se_volume(_ rt: OpaquePointer?, _ v: Float)
+@_silgen_name("ef_runtime_set_voice_volume")
+private func ef_runtime_set_voice_volume(_ rt: OpaquePointer?, _ v: Float)

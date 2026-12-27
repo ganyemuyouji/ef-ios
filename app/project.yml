@@ -1,0 +1,70 @@
+name: EfApp
+options:
+  bundleId: com.yourname.efapp
+  packageName: com.yourname.efapp
+  deploymentTarget:
+    iOS: 18.0
+  xcodeVersion: 16.0
+  createIntergroupGroups: true
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: 18.0
+    TARGETED_DEVICE_FAMILY: 2
+    ENABLE_BITCODE: NO
+    SWIFT_VERSION: "5.0"
+    CLANG_ENABLE_OBJC_ARC: YES
+    CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+    # 无手工 Info.plist，由 Xcode 按 INFOPLIST_KEY_* 生成
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    # Swift 侧经 EfFFI.swift 的 @_silgen_name 直接绑定 C 符号，无需桥接头
+    UIREQUIRED_FULLSCREEN: YES
+    UISUPPORTEDORIENTATIONS: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+    LSSupportsOpeningDocumentsInPlace: YES
+    UIFileSharingEnabled: YES
+    LSSupportsItunesFileSharing: YES
+
+targets:
+  EfApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: EfApp.swift
+      - path: LauncherView.swift
+      - path: PlayerViewController.swift
+      - path: EfFFI.swift
+      - path: ef_bridge.h
+    dependencies:
+      - target: EfCore
+      - sdk: libz.tbd   # EfCore 的 PNG 解码（resource.cpp）依赖 zlib，静态库需在最终目标链接
+    settings:
+      INFOPLIST_KEY:
+        NSHumanReadableCopyright: "个人自用，不分发商业资源"
+        UIAppFonts: []  # 如游戏内字体合法，此处嵌入
+        UISupportedInterfaceOrientations~ipad: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+
+  EfCore:
+    type: static-library
+    platform: iOS
+    # archive/paz_archive.cpp 已停用（设备端只读明文资产，PAZ 仅作格式参考）
+    sources:
+      - path: ../engine/efcore/script/script_vm.cpp
+      - path: ../engine/efcore/resource/resource.cpp
+      - path: ../engine/efcore/runtime/runtime.cpp
+      - path: ../engine/efcore/runtime/runtime_bridge.cpp
+    settings:
+      HEADER_SEARCH_PATHS:
+        - $(SRCROOT)/../engine/efcore/script
+        - $(SRCROOT)/../engine/efcore/resource
+        - $(SRCROOT)/../engine/efcore/runtime
+        - $(SRCROOT)  # runtime_bridge.cpp 引用 app/ef_bridge.h
+
+# 显式定义 scheme，保证 xcodebuild -scheme EfApp 可用（CI 与脚本构建都依赖）
+schemes:
+  EfApp:
+    build:
+      targets:
+        EfApp: all
+    run:
+      config: Release

@@ -84,24 +84,13 @@ struct GameEntry: Identifiable, Codable {
     let importedAt: Date
 }
 
-// PlayerViewController 的 SwiftUI 包装（后续接入 Metal 渲染）
+// PlayerViewController 的 SwiftUI 包装：点游戏条目进入真实播放器
 struct PlayerViewControllerRepresentable: UIViewControllerRepresentable {
     let game: GameEntry
-    func makeUIViewController(context: Context) -> UIViewController {
-        let vc = UIViewController()
-        vc.view.backgroundColor = .black
-        let label = UILabel()
-        label.text = "游戏加载中：\(game.title)\n（待接入 Metal/CoreText 渲染）"
-        label.textColor = .white
-        label.numberOfLines = 0
-        label.textAlignment = .center
-        label.translatesAutoresizingMaskIntoConstraints = false
-        vc.view.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: vc.view.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: vc.view.centerYAnchor),
-        ])
+    func makeUIViewController(context: Context) -> PlayerViewController {
+        let vc = PlayerViewController()
+        vc.gamePath = game.path
         return vc
     }
-    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: PlayerViewController, context: Context) {}
 }

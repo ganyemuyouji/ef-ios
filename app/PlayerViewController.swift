@@ -21,8 +21,17 @@ class PlayerViewController: UIViewController {
     super.viewDidLoad()
     view.backgroundColor = .black
 
-    // 启动默认脚本（资产根目录由导入流程通过 EfFFI.setArchives 设置；
-    // 若尚未设置，startScript 会静默失败，后续可在导入后再启动）
+    // 资产根目录归一化：用户可能直接选了 scr 文件夹（内含 .sc），此时以其父目录为根
+    var root = gamePath
+    let fm = FileManager.default
+    if !fm.fileExists(atPath: root + "/scr"),
+       let entries = try? fm.contentsOfDirectory(atPath: root),
+       entries.contains(where: { $0.hasSuffix(".sc") }) {
+        root = (root as NSString).deletingLastPathComponent
+    }
+    EfFFI.shared.setArchives([root])
+
+    // 启动默认脚本
     _ = EfFFI.shared.startScript("300_01")
 
         // Metal 视图（后续接入 EfRenderer，由 C++ Runtime 驱动）

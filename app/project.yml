@@ -17,19 +17,31 @@ settings:
     SWIFT_VERSION: "5.0"
     CLANG_ENABLE_OBJC_ARC: YES
     CLANG_CXX_LANGUAGE_STANDARD: "c++17"
-    # 无手工 Info.plist，由 Xcode 按 INFOPLIST_KEY_* 生成
-    GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_UILaunchScreen_Generation: YES
-    INFOPLIST_KEY_UIRequiresFullScreen: YES
-    # Swift 侧经 EfFFI.swift 的 @_silgen_name 直接绑定 C 符号，无需桥接头
-    LSSupportsOpeningDocumentsInPlace: YES
-    UIFileSharingEnabled: YES
-    LSSupportsItunesFileSharing: YES
 
 targets:
   EfApp:
     type: application
     platform: iOS
+    # 真 Info.plist（XcodeGen 生成）：文件共享等键不在 INFOPLIST_KEY_* 支持列表，
+    # 之前写成 build setting 不生效 → iTunes 文件共享里看不到 App，USB 导入无门
+    info:
+      path: Info.plist
+      properties:
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        CFBundleExecutable: "$(EXECUTABLE_NAME)"
+        CFBundleName: EfApp
+        CFBundleDisplayName: "ef - the latter tale"
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        CFBundlePackageType: APPL
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIFileSharingEnabled: true # iTunes/Finder 文件共享：USB 拖 import 资产文件夹入口
+        LSSupportsOpeningDocumentsInPlace: true # 文件 App 直开沙盒 Documents
+        NSHumanReadableCopyright: "个人自用，不分发商业资源"
     sources:
       - path: EfApp.swift
       - path: LauncherView.swift
@@ -41,10 +53,6 @@ targets:
       - sdk: libz.tbd   # EfCore 的 PNG 解码（resource.cpp）依赖 zlib，静态库需在最终目标链接
     settings:
       OTHER_LDFLAGS: ["-lz", "-lc++"]
-      INFOPLIST_KEY:
-        NSHumanReadableCopyright: "个人自用，不分发商业资源"
-        UIAppFonts: []  # 如游戏内字体合法，此处嵌入
-        UISupportedInterfaceOrientations_iPad: ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
 
   EfCore:
     type: library.static

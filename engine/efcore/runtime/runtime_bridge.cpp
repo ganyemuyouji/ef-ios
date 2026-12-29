@@ -197,6 +197,21 @@ const char* ef_runtime_movie(void* rt) {
     return runtime ? runtime->movie_file().c_str() : "";
 }
 
+float ef_runtime_get_bgm_volume(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->bgm_volume() : 1.0f;
+}
+
+float ef_runtime_get_se_volume(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->se_volume() : 1.0f;
+}
+
+float ef_runtime_get_voice_volume(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->voice_volume() : 1.0f;
+}
+
 } // extern "C"
 } // namespace runtime
 } // namespace efcore

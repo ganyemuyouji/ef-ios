@@ -54,6 +54,11 @@ int ef_audio_decode_ogg_to_wav(const char* in_path, const char* out_path);
 int ef_runtime_take_shake(void* rt);
 const char* ef_runtime_movie(void* rt);
 
+// 音量 getter（设置面板用；setter 已有 ef_runtime_set_*_volume）
+float ef_runtime_get_bgm_volume(void* rt);
+float ef_runtime_get_se_volume(void* rt);
+float ef_runtime_get_voice_volume(void* rt);
+
 #ifdef __cplusplus
 }
 #endif

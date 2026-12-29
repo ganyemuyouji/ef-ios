@@ -145,6 +145,11 @@ final class EfFFI {
         return s.isEmpty ? nil : s
     }
 
+    // 音量（设置面板用；setter 已有）
+    var bgmVolume: Float { rt.map { ef_runtime_get_bgm_volume($0) } ?? 1 }
+    var seVolume: Float { rt.map { ef_runtime_get_se_volume($0) } ?? 1 }
+    var voiceVolume: Float { rt.map { ef_runtime_get_voice_volume($0) } ?? 1 }
+
     private func cString(_ p: UnsafePointer<CChar>?) -> String {
         guard let p = p else { return "" }
         return String(cString: p)
@@ -225,3 +230,10 @@ private func ef_audio_decode_ogg_to_wav(_ in_path: UnsafePointer<CChar>?, _ out_
 private func ef_runtime_take_shake(_ rt: OpaquePointer?) -> Int32
 @_silgen_name("ef_runtime_movie")
 private func ef_runtime_movie(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+
+@_silgen_name("ef_runtime_get_bgm_volume")
+private func ef_runtime_get_bgm_volume(_ rt: OpaquePointer?) -> Float
+@_silgen_name("ef_runtime_get_se_volume")
+private func ef_runtime_get_se_volume(_ rt: OpaquePointer?) -> Float
+@_silgen_name("ef_runtime_get_voice_volume")
+private func ef_runtime_get_voice_volume(_ rt: OpaquePointer?) -> Float

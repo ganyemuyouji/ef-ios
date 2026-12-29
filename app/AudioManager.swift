@@ -27,6 +27,13 @@ final class EfAudio {
         syncSE()
     }
 
+    /// 设置面板改音量后应用（播放器实时生效）
+    func applyVolumes() {
+        bgmPlayer?.volume = EfFFI.shared.bgmVolume
+        sePlayer?.volume = EfFFI.shared.seVolume
+        voicePlayer?.volume = EfFFI.shared.voiceVolume
+    }
+
     private func playURL(_ name: String, subdir: String) -> URL? {
         guard !name.isEmpty, name != "*", !assetRoot.isEmpty else { return nil }
         let src = assetRoot + "/" + subdir + "/" + name
@@ -42,6 +49,7 @@ final class EfAudio {
         guard let url = playURL(bgm ?? "", subdir: "bgm") else { return }
         bgmPlayer = try? AVAudioPlayer(contentsOf: url)
         bgmPlayer?.numberOfLoops = -1
+        bgmPlayer?.volume = EfFFI.shared.bgmVolume
         bgmPlayer?.play()
     }
 
@@ -52,6 +60,7 @@ final class EfAudio {
         voicePlayer?.stop(); voicePlayer = nil
         guard let url = playURL(voice ?? "", subdir: "voice") else { return }
         voicePlayer = try? AVAudioPlayer(contentsOf: url)
+        voicePlayer?.volume = EfFFI.shared.voiceVolume
         voicePlayer?.play()
     }
 
@@ -61,6 +70,7 @@ final class EfAudio {
         currentSE = se
         guard let url = playURL(se ?? "", subdir: "se") else { return }
         sePlayer = try? AVAudioPlayer(contentsOf: url)
+        sePlayer?.volume = EfFFI.shared.seVolume
         sePlayer?.play()
     }
 }

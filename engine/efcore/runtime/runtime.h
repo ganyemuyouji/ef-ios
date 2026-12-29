@@ -71,6 +71,9 @@ public:
     // 演出事件（外壳消费）：.shakeScreen 触发一次抖动；.movie 携带视频文件名（"*"=停止）
     bool take_shake() { const bool s = shake_pending_; shake_pending_ = false; return s; }
     const std::string& movie_file() const { return movie_file_; }
+    float bgm_volume() const { return audio_.bgm_volume; }
+    float se_volume() const { return audio_.se_volume; }
+    float voice_volume() const { return audio_.voice_volume; }
 
     // .wait 累积的等待毫秒数（0=无）；外壳计时结束后调 clear_wait()
     int pending_wait_ms() const { return pending_wait_ms_; }

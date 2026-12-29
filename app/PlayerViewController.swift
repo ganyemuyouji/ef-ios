@@ -1,6 +1,7 @@
 import UIKit
 import MetalKit
 import AVFoundation
+import AVKit
 
 // ef 主游戏页面：Metal 渲染图层/文字/音频，触摸推进、选择肢、菜单
 class PlayerViewController: UIViewController {
@@ -29,6 +30,9 @@ class PlayerViewController: UIViewController {
     // 自动模式（轮 22）
     var autoOn = false
     private var autoTimer: Timer?
+    // 视频（轮 23：.movie → AVPlayer；文件已转 H.264/AAC MP4）
+    private var movieVC: AVPlayerViewController?
+    private var currentMovie: String?
 
     var gamePath: String = ""
 
@@ -180,6 +184,10 @@ class PlayerViewController: UIViewController {
             if self.autoOn { self.scheduleAutoAdvance() }
             self.showHint("自动模式：\(self.autoOn ? "开" : "关")")
         })
+        alert.addAction(UIAlertAction(title: "设置", style: .default) { _ in
+            self.present(UINavigationController(rootViewController: SettingsViewController()),
+                         animated: true)
+        })
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
         if let pop = alert.popoverPresentationController { // iPad 上 actionSheet 必须锚定
             pop.sourceView = menuButton
@@ -218,6 +226,54 @@ class PlayerViewController: UIViewController {
     func syncAudio() {
         EfAudio.shared.assetRoot = assetRoot
         EfAudio.shared.syncState()
+        syncMovie()
+    }
+
+    /// 每次 advance 完成后的调度点（由 EfRenderer 调用）
+    func onAdvanced() {
+        if !isTyping { scheduleAutoAdvance() }
+    }
+
+    /// 自动模式：全文显示完且无选择肢时，按文本长度定时推进
+    private func scheduleAutoAdvance() {
+        autoTimer?.invalidate()
+        autoTimer = nil
+        guard autoOn, !isTyping, choicePanel.isHidden else { return }
+        let delay = min(2.5, 0.8 + Double(textBox.text?.count ?? 0) * 0.04)
+        autoTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            guard let self = self, self.autoOn, !self.isTyping else { return }
+            _ = self.renderer.advanceScript()
+        }
+    }
+
+    /// .movie 状态变化 → 播放/关闭视频（优先转码后的 .mp4，兼容原 .avi 名）
+    func syncMovie() {
+        let m = EfFFI.shared.movieFile
+        guard m != currentMovie else { return }
+        currentMovie = m
+        guard let name = m, !name.isEmpty else { dismissMovie(); return }
+        let base = (name as NSString).deletingPathExtension
+        let candidates = [assetRoot + "/mov/" + base + ".mp4", assetRoot + "/mov/" + name]
+        guard let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) else { return }
+        let pvc = AVPlayerViewController()
+        let player = AVPlayer(url: URL(fileURLWithPath: path))
+        pvc.player = player
+        movieVC = pvc
+        present(pvc, animated: true) { player.play() }
+        NotificationCenter.default.addObserver(self, selector: #selector(movieEnded(_:)),
+                                               name: .AVPlayerItemDidPlayToEndTime,
+                                               object: player.currentItem)
+    }
+
+    @objc private func movieEnded(_ n: Notification) {
+        dismissMovie()
+        _ = renderer.advanceScript()  // 播完自动推进
+    }
+
+    private func dismissMovie() {
+        movieVC?.player?.pause()
+        movieVC?.dismiss(animated: true)
+        movieVC = nil
     }
 
     /// advance 后按图层状态刷新画面："*" 层=背景（crossfade），其余层=立绘（bg/→st/→sys/ 找图，等比贴底）；
@@ -306,7 +362,7 @@ class PlayerViewController: UIViewController {
         typingPos = 0
         isTyping = true
         textBox.text = ""
-        typingTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] t in
+        typingTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / max(EfTextSettings.cps, 5), repeats: true) { [weak self] t in
             guard let self = self else { t.invalidate(); return }
             self.typingPos += 1
             guard self.typingPos < self.typingFull.count else { self.finishTyping(); return }

@@ -26,6 +26,9 @@ class PlayerViewController: UIViewController {
     private var isTyping = false
     // backlog（对话历史，轮 22 用）
     private var backlog: [(String, String)] = []
+    // 自动模式（轮 22）
+    var autoOn = false
+    private var autoTimer: Timer?
 
     var gamePath: String = ""
 
@@ -167,14 +170,46 @@ class PlayerViewController: UIViewController {
 
     @objc private func openMenu() {
         let alert = UIAlertController(title: "菜单", message: nil, preferredStyle: .actionSheet)
-        alert.addAction(UIAlertAction(title: "存档（槽1）", style: .default) { _ in self.doSave() })
-        alert.addAction(UIAlertAction(title: "读档（槽1）", style: .default) { _ in self.doLoad() })
+        alert.addAction(UIAlertAction(title: "对话记录", style: .default) { _ in self.showBacklog() })
+        alert.addAction(UIAlertAction(title: "存档", style: .default) { _ in self.pickSlot(save: true) })
+        alert.addAction(UIAlertAction(title: "读档", style: .default) { _ in self.pickSlot(save: false) })
+        alert.addAction(UIAlertAction(title: "自动模式：\(autoOn ? "开" : "关")",
+                                      style: .default) { _ in
+            self.autoOn.toggle()
+            self.autoTimer?.invalidate()
+            if self.autoOn { self.scheduleAutoAdvance() }
+            self.showHint("自动模式：\(self.autoOn ? "开" : "关")")
+        })
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
         if let pop = alert.popoverPresentationController { // iPad 上 actionSheet 必须锚定
             pop.sourceView = menuButton
             pop.sourceRect = menuButton.bounds
         }
         present(alert, animated: true)
+    }
+
+    private func pickSlot(save: Bool) {
+        let alert = UIAlertController(title: save ? "存档到…" : "读取…", message: nil,
+                                      preferredStyle: .actionSheet)
+        for slot in 1...3 {
+            alert.addAction(UIAlertAction(title: "槽\(slot)", style: .default) { _ in
+                save ? self.doSave(slot) : self.doLoad(slot)
+            })
+        }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = alert.popoverPresentationController {
+            pop.sourceView = menuButton
+            pop.sourceRect = menuButton.bounds
+        }
+        present(alert, animated: true)
+    }
+
+    private func showBacklog() {
+        let vc = BacklogViewController()
+        vc.items = backlog
+        let nav = UINavigationController(rootViewController: vc)
+        nav.modalPresentationStyle = .pageSheet
+        present(nav, animated: true)
     }
 
     // MARK: - 背景渲染与存档
@@ -285,22 +320,23 @@ class PlayerViewController: UIViewController {
         typingTimer = nil
         isTyping = false
         textBox.text = typingFull
+        scheduleAutoAdvance()
     }
 
-    private func savePath() -> String {
+    private func savePath(_ slot: Int) -> String {
         let dir = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0] + "/saves"
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        return dir + "/slot1.sav"
+        return dir + "/slot\(slot).sav"
     }
 
-    private func doSave() {
-        let ok = EfFFI.shared.save(slotId: 1, path: savePath())
-        showHint(ok ? "已存档（槽1）" : "存档失败")
+    private func doSave(_ slot: Int) {
+        let ok = EfFFI.shared.save(slotId: slot, path: savePath(slot))
+        showHint(ok ? "已存档（槽\(slot)）" : "存档失败")
     }
 
-    private func doLoad() {
-        let ok = EfFFI.shared.load(slotId: 1, path: savePath())
-        showHint(ok ? "已读档（槽1）——读档恢复全局变量，继续点屏幕推进" : "读档失败（槽1 无存档？）")
+    private func doLoad(_ slot: Int) {
+        let ok = EfFFI.shared.load(slotId: slot, path: savePath(slot))
+        showHint(ok ? "已读档（槽\(slot)）——恢复全局变量，继续点屏幕推进" : "读档失败（槽\(slot) 无存档？）")
     }
 
     private func showHint(_ text: String) {
@@ -363,6 +399,7 @@ class PlayerViewController: UIViewController {
             let advanced = EfFFI.shared.advance()
             c.refreshStage()  // .stage 图层变化刷新画面（背景/立绘 crossfade）+ 消费 shake
             c.syncAudio()     // .playBGM/.playSE/.playVoice 状态变化后同步起停
+            c.onAdvanced()    // 自动模式调度
 
             // 显示当前对话文本（若有）
             if let text = EfFFI.shared.dialogueText, !text.isEmpty {

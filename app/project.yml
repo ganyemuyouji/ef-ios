@@ -47,6 +47,8 @@ targets:
       - path: LauncherView.swift
       - path: PlayerViewController.swift
       - path: EfFFI.swift
+      - path: AudioManager.swift
+      - path: BacklogViewController.swift
       - path: ef_bridge.h
     dependencies:
       - target: EfCore

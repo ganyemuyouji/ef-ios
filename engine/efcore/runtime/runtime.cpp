@@ -182,36 +182,47 @@ void Runtime::handle_stage(const std::string& args) {
 }
 
 void Runtime::handle_message(const std::string& args) {
-    // 三形态（见 sc_walk.py）：4段 ms voiceid 角色(@可选) 文本；
-    // 3段 ms 角色 文本；2段 ms 文本（旁白）
-    std::vector<std::string> t;
+    // 三形态：4段 ms voice-id(含'-') 角色(@/#可选) 文本；3段 ms 角色 文本；2段 ms 文本（旁白）。
+    // 文本取"余下整段"而非第 N 个词——文本本身可含空格（如 'Come on'），
+    // 旧实现按第 4 个词截断会丢内容（全 89 脚本比对实证 9 行受损）。
+    std::string tok[3];
+    std::size_t end[3];
+    int n = 0;
     std::size_t i = 0;
-    while (t.size() < 4 && i < args.size()) {
+    while (n < 3 && i < args.size()) {
         while (i < args.size() && (args[i] == ' ' || args[i] == '\t')) ++i;
         std::size_t j = i;
         while (j < args.size() && args[j] != ' ' && args[j] != '\t') ++j;
-        if (j > i) t.push_back(args.substr(i, j - i));
+        if (j > i) { tok[n] = args.substr(i, j - i); end[n] = j; ++n; }
         i = j;
     }
     if (!line_shown_) {
-        if (t.size() >= 4) {
-            text_.speaker = t[2];
-            if (!text_.speaker.empty() && text_.speaker[0] == '@')
-                text_.speaker.erase(0, 1);
-            else if (!text_.speaker.empty() && text_.speaker[0] == '#')
-                text_.speaker.erase(0, 1);   // #千寻 → 千寻（#和@同为角色名前缀）
-            text_.content = t[3];
-        } else if (t.size() == 3) {
-            text_.speaker = t[1];
-            text_.content = t[2];
+        auto rest = [&](std::size_t from) {
+            std::size_t k = from;
+            while (k < args.size() && (args[k] == ' ' || args[k] == '\t')) ++k;
+            return args.substr(k);
+        };
+        auto strip = [](std::string s) {
+            if (!s.empty() && (s[0] == '@' || s[0] == '#')) s.erase(0, 1);
+            return s;   // @千寻/#千寻 → 千寻（@/# 同为角色名前缀）
+        };
+        if (n >= 3 && tok[1].find('-') != std::string::npos) {
+            text_.speaker = strip(tok[2]);      // 4段：ms voice-id 角色 文本
+            text_.content = rest(end[2]);
+        } else if (n >= 3) {
+            text_.speaker = strip(tok[1]);      // 3段：ms 角色 文本
+            text_.content = rest(end[1]);
+        } else if (n == 2) {
+            text_.speaker.clear();              // 2段：旁白
+            text_.content = rest(end[0]);
         } else {
             text_.speaker.clear();
-            text_.content = t.size() >= 2 ? t[1] : args;
+            text_.content = args;
         }
         text_valid_ = true;
         line_shown_ = true;      // 下次 advance 重试本行时放行
     }
-    }
+}
 
     bool Runtime::save(int slot, const std::string& path) {
         (void)slot;

@@ -37,6 +37,12 @@ class PlayerViewController: UIViewController {
 
     // 启动默认脚本
     _ = EfFFI.shared.startScript("300_01")
+    // start() 内部已运行至首个 .message 暂停——立即显示该文本，
+    // 否则首条对话不上屏，第一次点按会直接跳到第二条（真机实证的"对话不完整"根因）
+    if let text = EfFFI.shared.dialogueText, !text.isEmpty {
+        let speaker = EfFFI.shared.dialogueSpeaker ?? ""
+        textBox.text = speaker.isEmpty ? text : "\(speaker)\n\(text)"
+    }
 
         // Metal 视图（后续接入 EfRenderer，由 C++ Runtime 驱动）
         mtkView = MTKView(frame: view.bounds)

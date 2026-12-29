@@ -95,6 +95,7 @@ final class EfFFI {
     // MARK: - 画面图层 / 音频状态（外壳渲染用）
 
     struct EfLayer {
+        let name: String
         let texture: String
         let visible: Bool
     }
@@ -105,6 +106,7 @@ final class EfFFI {
         let count = Int(ef_runtime_layer_count(rt))
         return (0..<count).map { i in
             EfLayer(
+                name: cString(ef_runtime_layer_name(rt, Int32(i))),
                 texture: cString(ef_runtime_layer_texture(rt, Int32(i))),
                 visible: ef_runtime_layer_visible(rt, Int32(i)) == 1
             )
@@ -210,6 +212,8 @@ private func ef_runtime_set_voice_volume(_ rt: OpaquePointer?, _ v: Float)
 // ---- 画面图层 / 音频状态（.stage 与 .playBGM/.playSE/.playVoice 维护）----
 @_silgen_name("ef_runtime_layer_count")
 private func ef_runtime_layer_count(_ rt: OpaquePointer?) -> Int32
+@_silgen_name("ef_runtime_layer_name")
+private func ef_runtime_layer_name(_ rt: OpaquePointer?, _ index: Int32) -> UnsafePointer<CChar>?
 @_silgen_name("ef_runtime_layer_texture")
 private func ef_runtime_layer_texture(_ rt: OpaquePointer?, _ index: Int32) -> UnsafePointer<CChar>?
 @_silgen_name("ef_runtime_layer_visible")

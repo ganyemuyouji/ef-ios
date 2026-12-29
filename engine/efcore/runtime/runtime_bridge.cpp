@@ -156,6 +156,13 @@ int ef_runtime_layer_count(void* rt) {
     return runtime ? static_cast<int>(runtime->layers().size()) : 0;
 }
 
+const char* ef_runtime_layer_name(void* rt, int index) {
+    Runtime* runtime = get_runtime(rt);
+    if (!runtime || index < 0 || index >= static_cast<int>(runtime->layers().size()))
+        return "";
+    return runtime->layers()[index].name.c_str(); // Swift 侧立即拷贝为 String
+}
+
 const char* ef_runtime_layer_texture(void* rt, int index) {
     Runtime* runtime = get_runtime(rt);
     if (!runtime || index < 0 || index >= static_cast<int>(runtime->layers().size()))

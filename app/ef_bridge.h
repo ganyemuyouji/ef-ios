@@ -39,6 +39,7 @@ void ef_runtime_set_voice_volume(void* rt, float v);
 
 // 画面图层状态（.stage 维护；外壳据此显示背景/立绘）
 int ef_runtime_layer_count(void* rt);
+const char* ef_runtime_layer_name(void* rt, int index);    // 层名（"*"=背景层）
 const char* ef_runtime_layer_texture(void* rt, int index); // 贴图文件名（空=无）
 int ef_runtime_layer_visible(void* rt, int index);         // 1=可见
 

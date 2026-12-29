@@ -282,3 +282,7 @@ echo done
   最新 run 52554031243 (60cf566) 含全部功能，以它为准。
 - 视频交付：import/mov/ 下 3 个 mp4 已生成，用户重新导入 mov 目录即可（AVI 原件可留可删）。
 - 全功能轮 52554031243 容量失败（零 step）。重试 e0da32c → run 52557588280。
+- 轮 21 拿到 runner 后真编译失败（自动循环按设计停下）：①assetRoot 属性声明在批量补丁中丢失
+  ②Settings.swift 漏列 project.yml sources。均已修（commit 后重推），自主重试循环已重启。
+  教训：批量 python 补丁在断言失败时整体不落盘，且串行补丁的 old 串依赖前序成功——
+  大改后应 grep 校验关键符号（assetRoot/新类名）再提交。

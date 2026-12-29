@@ -91,6 +91,51 @@ final class EfFFI {
         guard let rt = rt else { return }
         ef_runtime_set_voice_volume(rt, v)
     }
+
+    // MARK: - 画面图层 / 音频状态（外壳渲染用）
+
+    struct EfLayer {
+        let texture: String
+        let visible: Bool
+    }
+
+    /// 当前全部图层（.stage 维护；顺序即脚本声明顺序）
+    var layers: [EfLayer] {
+        guard let rt = rt else { return [] }
+        let count = Int(ef_runtime_layer_count(rt))
+        return (0..<count).map { i in
+            EfLayer(
+                texture: cString(ef_runtime_layer_texture(rt, Int32(i))),
+                visible: ef_runtime_layer_visible(rt, Int32(i)) == 1
+            )
+        }
+    }
+
+    /// 当前 BGM 文件名（空=无/已停）
+    var bgmFile: String? {
+        guard let rt = rt else { return nil }
+        let s = cString(ef_runtime_bgm(rt))
+        return s.isEmpty ? nil : s
+    }
+
+    /// 最近一次音效文件名（空=无）
+    var seFile: String? {
+        guard let rt = rt else { return nil }
+        let s = cString(ef_runtime_se(rt))
+        return s.isEmpty ? nil : s
+    }
+
+    /// 当前语音文件名（空=无）
+    var voiceFile: String? {
+        guard let rt = rt else { return nil }
+        let s = cString(ef_runtime_voice(rt))
+        return s.isEmpty ? nil : s
+    }
+
+    private func cString(_ p: UnsafePointer<CChar>?) -> String {
+        guard let p = p else { return "" }
+        return String(cString: p)
+    }
 }
 
 // 导出 C ABI 符号（实际实现在 C++ Runtime 的桥接实现文件中）
@@ -124,3 +169,17 @@ private func ef_runtime_set_bgm_volume(_ rt: OpaquePointer?, _ v: Float)
 private func ef_runtime_set_se_volume(_ rt: OpaquePointer?, _ v: Float)
 @_silgen_name("ef_runtime_set_voice_volume")
 private func ef_runtime_set_voice_volume(_ rt: OpaquePointer?, _ v: Float)
+
+// ---- 画面图层 / 音频状态（.stage 与 .playBGM/.playSE/.playVoice 维护）----
+@_silgen_name("ef_runtime_layer_count")
+private func ef_runtime_layer_count(_ rt: OpaquePointer?) -> Int32
+@_silgen_name("ef_runtime_layer_texture")
+private func ef_runtime_layer_texture(_ rt: OpaquePointer?, _ index: Int32) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_layer_visible")
+private func ef_runtime_layer_visible(_ rt: OpaquePointer?, _ index: Int32) -> Int32
+@_silgen_name("ef_runtime_bgm")
+private func ef_runtime_bgm(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_se")
+private func ef_runtime_se(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_voice")
+private func ef_runtime_voice(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?

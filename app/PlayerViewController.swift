@@ -14,6 +14,9 @@ class PlayerViewController: UIViewController {
     private let textBox = UITextView()
     private let choicePanel = UIStackView()
     private let menuButton = UIButton(type: .system)
+    // 背景图层（.stage 贴图；PNG 由 iOS 原生解码，Metal 绘制后续替换）
+    private let backgroundView = UIImageView()
+    private var assetRoot = ""
 
     var gamePath: String = ""
 
@@ -29,6 +32,7 @@ class PlayerViewController: UIViewController {
        entries.contains(where: { $0.hasSuffix(".sc") }) {
         root = (root as NSString).deletingLastPathComponent
     }
+    assetRoot = root
     EfFFI.shared.setArchives([root])
 
     // 启动默认脚本
@@ -39,6 +43,17 @@ class PlayerViewController: UIViewController {
         mtkView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         mtkView.preferredFramesPerSecond = 60
         view.addSubview(mtkView)
+
+        // 背景图层（.stage 贴图 → <资产根>/bg/<名>.png，iOS 原生解码显示）
+        backgroundView.contentMode = .scaleAspectFill
+        backgroundView.translatesAutoresizingMaskIntoConstraints = false
+        view.insertSubview(backgroundView, aboveSubview: mtkView)
+        NSLayoutConstraint.activate([
+            backgroundView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            backgroundView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            backgroundView.topAnchor.constraint(equalTo: view.topAnchor),
+            backgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
 
         // 文字框（对话/旁白，简体中文，系统苹方回退）
         textBox.isEditable = false
@@ -123,7 +138,54 @@ class PlayerViewController: UIViewController {
     }
 
     @objc private func openMenu() {
-        // TODO：存档/读档/自动/设置面板
+        let alert = UIAlertController(title: "菜单", message: nil, preferredStyle: .actionSheet)
+        alert.addAction(UIAlertAction(title: "存档（槽1）", style: .default) { _ in self.doSave() })
+        alert.addAction(UIAlertAction(title: "读档（槽1）", style: .default) { _ in self.doLoad() })
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = alert.popoverPresentationController { // iPad 上 actionSheet 必须锚定
+            pop.sourceView = menuButton
+            pop.sourceRect = menuButton.bounds
+        }
+        present(alert, animated: true)
+    }
+
+    // MARK: - 背景渲染与存档
+
+    /// advance 后按图层状态刷新背景：取第一个可见且非空贴图的层，从 <资产根>/bg/ 读 PNG
+    func refreshBackground() {
+        let fm = FileManager.default
+        for layer in EfFFI.shared.layers where layer.visible && !layer.texture.isEmpty {
+            let candidate = assetRoot + "/bg/" + layer.texture
+            if fm.fileExists(atPath: candidate), let img = UIImage(contentsOfFile: candidate) {
+                backgroundView.image = img
+                return
+            }
+        }
+        backgroundView.image = nil // 无可见层：黑屏
+    }
+
+    private func savePath() -> String {
+        let dir = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0] + "/saves"
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        return dir + "/slot1.sav"
+    }
+
+    private func doSave() {
+        let ok = EfFFI.shared.save(slotId: 1, path: savePath())
+        showHint(ok ? "已存档（槽1）" : "存档失败")
+    }
+
+    private func doLoad() {
+        let ok = EfFFI.shared.load(slotId: 1, path: savePath())
+        showHint(ok ? "已读档（槽1）——读档恢复全局变量，继续点屏幕推进" : "读档失败（槽1 无存档？）")
+    }
+
+    private func showHint(_ text: String) {
+        let original = textBox.text
+        textBox.text = "【\(text)】"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            if self?.textBox.text == "【\(text)】" { self?.textBox.text = original }
+        }
     }
 
     // MARK: - 对外驱动（由 EfFFI / C++ Runtime 调用）
@@ -174,6 +236,7 @@ class PlayerViewController: UIViewController {
         func advanceScript() -> Bool {
             guard let c = controller else { return false }
             let advanced = EfFFI.shared.advance()
+            c.refreshBackground() // .stage 状态变化后刷新背景层
 
             // 显示当前对话文本（若有）
             if let text = EfFFI.shared.dialogueText, !text.isEmpty {

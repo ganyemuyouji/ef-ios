@@ -150,6 +150,42 @@ void ef_runtime_set_voice_volume(void* rt, float v) {
     runtime->set_voice_volume(v);
 }
 
+// ---- 画面图层状态（.stage 维护）----
+int ef_runtime_layer_count(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? static_cast<int>(runtime->layers().size()) : 0;
+}
+
+const char* ef_runtime_layer_texture(void* rt, int index) {
+    Runtime* runtime = get_runtime(rt);
+    if (!runtime || index < 0 || index >= static_cast<int>(runtime->layers().size()))
+        return "";
+    return runtime->layers()[index].texture.c_str(); // Swift 侧立即拷贝为 String
+}
+
+int ef_runtime_layer_visible(void* rt, int index) {
+    Runtime* runtime = get_runtime(rt);
+    if (!runtime || index < 0 || index >= static_cast<int>(runtime->layers().size()))
+        return 0;
+    return runtime->layers()[index].visible ? 1 : 0;
+}
+
+// ---- 音频文件名状态（.playBGM/.playSE/.playVoice 维护）----
+const char* ef_runtime_bgm(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->audio().bgm.c_str() : "";
+}
+
+const char* ef_runtime_se(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->audio().se.c_str() : "";
+}
+
+const char* ef_runtime_voice(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->audio().voice.c_str() : "";
+}
+
 } // extern "C"
 } // namespace runtime
 } // namespace efcore

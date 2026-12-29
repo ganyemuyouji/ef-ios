@@ -17,6 +17,7 @@ class PlayerViewController: UIViewController {
     private let menuButton = UIButton(type: .system)
     // 背景图层（.stage 贴图；PNG 由 iOS 原生解码，Metal 绘制后续替换）
     private let backgroundView = UIImageView()
+    private var assetRoot = ""
     // 立绘/前层容器（.stage 非 * 层；每层一个 UIImageView）
     private let stageContainer = UIView()
     private var spriteViews: [String: UIImageView] = [:]

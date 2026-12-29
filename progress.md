@@ -267,3 +267,18 @@ echo done
   本机 zig 验证：ef#01.ogg → 21MB WAV（2ch/44.1kHz）✓。voice 文件无扩展名但同为 OggS ✓。
   注意 stb_vorbis.c 只 #include 不单独编译（避免重复符号）；project.yml/build_engine.sh 均已加 audio_decode.cpp。
   run 52551076735（含轮19对话修复+轮20音频）监视中。
+- 🎉 轮 19-24 一口气完成（2026-12-29 深夜，60cf566）：
+  轮19 声音=stb_vorbis→WAV→AVAudioPlayer（替代用户原案 AVAudioEngine，同源更简）；
+  轮20 立绘=.stage 非 * 层→UIImageView 容器（bg/→st/→sys/ 找图，等比贴底，crossfade）；
+  轮21 演出=图片切换 crossfade 0.35s + .shakeScreen（引擎 take_shake ABI + CABasicAnimation）
+  + 打字机（速度可设，点按补完惯例）+ Hiragino Mincho 明朝体；
+  轮22 日常=backlog 视图（最近200条+自动滚底）+ 自动模式（按文本长度定时，选择肢暂停）
+  + 存档/读档 3 槽两级菜单；
+  轮23 OP/ED=ffmpeg 9.1 转 3 个 avi→H.264/AAC mp4（402MB→108MB，import/mov/），
+  .movie 引擎暴露文件名→AVPlayerViewController 全屏播，播完自动推进，mp4 优先兼容 avi 名；
+  轮24 收尾=设置面板（文字速度/BGM/音效/语音音量滑条，UserDefaults 持久化，音量 getter ABI）。
+  CG 鉴赏按用户"可取舍"延后。
+- 注意：run 52551076735 (6a6555b) 失败=AudioManager.swift 未列入 project.yml（后续轮已修）；
+  最新 run 52554031243 (60cf566) 含全部功能，以它为准。
+- 视频交付：import/mov/ 下 3 个 mp4 已生成，用户重新导入 mov 目录即可（AVI 原件可留可删）。
+- 全功能轮 52554031243 容量失败（零 step）。重试 e0da32c → run 52557588280。

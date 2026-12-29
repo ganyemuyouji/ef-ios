@@ -49,6 +49,7 @@ targets:
       - path: EfFFI.swift
       - path: AudioManager.swift
       - path: BacklogViewController.swift
+      - path: Settings.swift
       - path: ef_bridge.h
     dependencies:
       - target: EfCore

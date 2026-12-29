@@ -50,6 +50,10 @@ const char* ef_runtime_voice(void* rt);
 // OGG → WAV 解码（stb_vorbis；iOS 不原生支持 Vorbis）。1 成功 / 0 失败。
 int ef_audio_decode_ogg_to_wav(const char* in_path, const char* out_path);
 
+// 演出事件：.shakeScreen 抖动（读即清）；.movie 视频文件名（空=无/已停，"*" 已在引擎侧归空）
+int ef_runtime_take_shake(void* rt);
+const char* ef_runtime_movie(void* rt);
+
 #ifdef __cplusplus
 }
 #endif

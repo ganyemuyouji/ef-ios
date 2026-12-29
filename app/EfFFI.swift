@@ -132,6 +132,19 @@ final class EfFFI {
         return s.isEmpty ? nil : s
     }
 
+    /// 消费一次 .shakeScreen 抖动请求（读即清）
+    func takeShake() -> Bool {
+        guard let rt = rt else { return false }
+        return ef_runtime_take_shake(rt) == 1
+    }
+
+    /// 当前 .movie 视频文件名（空=无/停止）
+    var movieFile: String? {
+        guard let rt = rt else { return nil }
+        let s = cString(ef_runtime_movie(rt))
+        return s.isEmpty ? nil : s
+    }
+
     private func cString(_ p: UnsafePointer<CChar>?) -> String {
         guard let p = p else { return "" }
         return String(cString: p)
@@ -206,3 +219,9 @@ private func ef_runtime_voice(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
 // ---- OGG 解码（stb_vorbis；输出 PCM16 WAV）----
 @_silgen_name("ef_audio_decode_ogg_to_wav")
 private func ef_audio_decode_ogg_to_wav(_ in_path: UnsafePointer<CChar>?, _ out_path: UnsafePointer<CChar>?) -> Int32
+
+// ---- 演出事件 ----
+@_silgen_name("ef_runtime_take_shake")
+private func ef_runtime_take_shake(_ rt: OpaquePointer?) -> Int32
+@_silgen_name("ef_runtime_movie")
+private func ef_runtime_movie(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?

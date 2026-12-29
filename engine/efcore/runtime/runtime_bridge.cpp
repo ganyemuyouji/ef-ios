@@ -186,6 +186,17 @@ const char* ef_runtime_voice(void* rt) {
     return runtime ? runtime->audio().voice.c_str() : "";
 }
 
+// ---- 演出事件 ----
+int ef_runtime_take_shake(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? (runtime->take_shake() ? 1 : 0) : 0;
+}
+
+const char* ef_runtime_movie(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->movie_file().c_str() : "";
+}
+
 } // extern "C"
 } // namespace runtime
 } // namespace efcore

@@ -152,7 +152,13 @@ bool Runtime::on_directive(const std::string& name, const std::string& args) {
         }
         return false;  // 暂停，外壳展示选择肢后调用 select(i) 再 advance
     }
-    if (name == "movie")        { audio_.se.clear(); return true; }  // 外壳另接视频事件
+    if (name == "movie") {
+        audio_.se.clear();
+        const std::string f = first_token(args);
+        movie_file_ = (f.empty() || f == "*") ? "" : f;  // 外壳据变化起停 AVPlayer
+        return true;
+    }
+    if (name == "shakeScreen")  { shake_pending_ = true; return true; }
     // transition/panel/screen/overlay/effect/chain/pragma/#include 等暂不影响核心状态
     if (name == "setGlobal")    { globals_[first_token(args)] = 1; return true; }
     ++unknown_directives_;      // 宽容跳过（引擎同样忽略未知指令）

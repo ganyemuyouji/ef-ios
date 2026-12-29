@@ -16,7 +16,16 @@ class PlayerViewController: UIViewController {
     private let menuButton = UIButton(type: .system)
     // 背景图层（.stage 贴图；PNG 由 iOS 原生解码，Metal 绘制后续替换）
     private let backgroundView = UIImageView()
-    private var assetRoot = ""
+    // 立绘/前层容器（.stage 非 * 层；每层一个 UIImageView）
+    private let stageContainer = UIView()
+    private var spriteViews: [String: UIImageView] = [:]
+    // 打字机状态
+    private var typingTimer: Timer?
+    private var typingFull = ""
+    private var typingPos = 0
+    private var isTyping = false
+    // backlog（对话历史，轮 22 用）
+    private var backlog: [(String, String)] = []
 
     var gamePath: String = ""
 
@@ -41,7 +50,7 @@ class PlayerViewController: UIViewController {
     // 否则首条对话不上屏，第一次点按会直接跳到第二条（真机实证的"对话不完整"根因）
     if let text = EfFFI.shared.dialogueText, !text.isEmpty {
         let speaker = EfFFI.shared.dialogueSpeaker ?? ""
-        textBox.text = speaker.isEmpty ? text : "\(speaker)\n\(text)"
+        startTypewriter(full: speaker.isEmpty ? text : "\(speaker)\n\(text)")
     }
     EfAudio.shared.assetRoot = assetRoot
 
@@ -62,12 +71,23 @@ class PlayerViewController: UIViewController {
             backgroundView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 
-        // 文字框（对话/旁白，简体中文，系统苹方回退）
+        // 立绘/前层容器（背景之上、文字框之下）
+        stageContainer.translatesAutoresizingMaskIntoConstraints = false
+        view.insertSubview(stageContainer, aboveSubview: backgroundView)
+        NSLayoutConstraint.activate([
+            stageContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            stageContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stageContainer.topAnchor.constraint(equalTo: view.topAnchor),
+            stageContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+
+        // 文字框（对话/旁白，简体中文；明朝体更贴 VN 质感，缺失回退系统体）
         textBox.isEditable = false
         textBox.isSelectable = false
         textBox.backgroundColor = UIColor.black.withAlphaComponent(0.55)
         textBox.textColor = .white
-        textBox.font = UIFont.systemFont(ofSize: 22, weight: .regular)
+        textBox.font = UIFont(name: "HiraginoMincho-ProN-W3", size: 22)
+            ?? UIFont.systemFont(ofSize: 22, weight: .regular)
         textBox.textContainerInset = UIEdgeInsets(top: 24, left: 32, bottom: 24, right: 32)
         textBox.textAlignment = .natural
         textBox.translatesAutoresizingMaskIntoConstraints = false
@@ -128,7 +148,8 @@ class PlayerViewController: UIViewController {
 
     // MARK: - 手势
     @objc private func handleTap() {
-        // 单指轻点：推进对话（选择肢由面板按钮回调处理）
+        // 打字中：先补完全文；再点才推进（galgame 惯例）
+        if isTyping { finishTyping(); return }
         renderer.advanceScript()
     }
 
@@ -164,17 +185,106 @@ class PlayerViewController: UIViewController {
         EfAudio.shared.syncState()
     }
 
-    /// advance 后按图层状态刷新背景：取第一个可见且非空贴图的层，从 <资产根>/bg/ 读 PNG
-    func refreshBackground() {
+    /// advance 后按图层状态刷新画面："*" 层=背景（crossfade），其余层=立绘（bg/→st/→sys/ 找图，等比贴底）；
+    /// 同时消费 .shakeScreen 抖动请求
+    func refreshStage() {
+        if EfFFI.shared.takeShake() { playShake() }
         let fm = FileManager.default
-        for layer in EfFFI.shared.layers where layer.visible && !layer.texture.isEmpty {
-            let candidate = assetRoot + "/bg/" + layer.texture
-            if fm.fileExists(atPath: candidate), let img = UIImage(contentsOfFile: candidate) {
-                backgroundView.image = img
-                return
+        var seen = Set<String>()
+        for layer in EfFFI.shared.layers {
+            seen.insert(layer.name)
+            if layer.name == "*" {
+                setBackground(layer.visible ? layer.texture : "", fm: fm)
+                continue
             }
+            let v = spriteView(for: layer.name)
+            guard layer.visible, !layer.texture.isEmpty,
+                  let path = resolveTexture(layer.texture, fm: fm),
+                  let img = UIImage(contentsOfFile: path) else {
+                if v.image != nil {
+                    UIView.transition(with: v, duration: 0.35,
+                                      options: [.transitionCrossDissolve]) { v.image = nil }
+                }
+                continue
+            }
+            UIView.transition(with: v, duration: 0.35,
+                              options: [.transitionCrossDissolve]) { v.image = img }
         }
-        backgroundView.image = nil // 无可见层：黑屏
+        // 已消失的层淡出清理
+        for (name, v) in spriteViews where !seen.contains(name) && v.image != nil {
+            UIView.transition(with: v, duration: 0.35,
+                              options: [.transitionCrossDissolve]) { v.image = nil }
+        }
+    }
+
+    private func setBackground(_ tex: String, fm: FileManager) {
+        var img: UIImage?
+        if !tex.isEmpty, let path = resolveTexture(tex, fm: fm) {
+            img = UIImage(contentsOfFile: path)
+        }
+        if backgroundView.image !== img {
+            UIView.transition(with: backgroundView, duration: 0.35,
+                              options: [.transitionCrossDissolve]) { self.backgroundView.image = img }
+        }
+    }
+
+    /// 贴图解析顺序：bg/（背景与立绘主体）→ st/（角色差分库）→ sys/
+    private func resolveTexture(_ name: String, fm: FileManager) -> String? {
+        for dir in ["bg", "st", "sys"] {
+            let p = assetRoot + "/" + dir + "/" + name
+            if fm.fileExists(atPath: p) { return p }
+        }
+        return nil
+    }
+
+    private func spriteView(for name: String) -> UIImageView {
+        if let v = spriteViews[name] { return v }
+        let v = UIImageView()
+        v.contentMode = .scaleAspectFit
+        v.translatesAutoresizingMaskIntoConstraints = false
+        stageContainer.addSubview(v)
+        NSLayoutConstraint.activate([
+            v.leadingAnchor.constraint(equalTo: stageContainer.leadingAnchor),
+            v.trailingAnchor.constraint(equalTo: stageContainer.trailingAnchor),
+            v.topAnchor.constraint(equalTo: stageContainer.topAnchor),
+            v.bottomAnchor.constraint(equalTo: stageContainer.bottomAnchor),
+        ])
+        spriteViews[name] = v
+        return v
+    }
+
+    private func playShake() {
+        let anim = CABasicAnimation(keyPath: "position")
+        anim.duration = 0.04
+        anim.repeatCount = 8
+        anim.autoreverses = true
+        anim.fromValue = NSValue(cgPoint: CGPoint(x: view.center.x - 8, y: view.center.y))
+        anim.toValue = NSValue(cgPoint: CGPoint(x: view.center.x + 8, y: view.center.y))
+        view.layer.add(anim, forKey: "shake")
+    }
+
+    // MARK: - 打字机（轮 21）
+
+    private func startTypewriter(full: String) {
+        typingTimer?.invalidate()
+        typingFull = full
+        typingPos = 0
+        isTyping = true
+        textBox.text = ""
+        typingTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] t in
+            guard let self = self else { t.invalidate(); return }
+            self.typingPos += 1
+            guard self.typingPos < self.typingFull.count else { self.finishTyping(); return }
+            let idx = self.typingFull.index(self.typingFull.startIndex, offsetBy: self.typingPos)
+            self.textBox.text = String(self.typingFull[..<idx])
+        }
+    }
+
+    private func finishTyping() {
+        typingTimer?.invalidate()
+        typingTimer = nil
+        isTyping = false
+        textBox.text = typingFull
     }
 
     private func savePath() -> String {
@@ -194,6 +304,7 @@ class PlayerViewController: UIViewController {
     }
 
     private func showHint(_ text: String) {
+        finishTyping()
         let original = textBox.text
         textBox.text = "【\(text)】"
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
@@ -204,8 +315,9 @@ class PlayerViewController: UIViewController {
     // MARK: - 对外驱动（由 EfFFI / C++ Runtime 调用）
     func showText(_ text: String, speaker: String = "") {
         choicePanel.isHidden = true
-        let attributed = speaker.isEmpty ? text : "\(speaker)\n\(text)"
-        textBox.text = attributed
+        backlog.append((speaker, text))          // 对话历史（backlog）
+        if backlog.count > 200 { backlog.removeFirst(backlog.count - 200) }
+        startTypewriter(full: speaker.isEmpty ? text : "\(speaker)\n\(text)")
     }
 
     func showChoices(_ choices: [String], onSelect: @escaping (Int) -> Void) {
@@ -249,8 +361,8 @@ class PlayerViewController: UIViewController {
         func advanceScript() -> Bool {
             guard let c = controller else { return false }
             let advanced = EfFFI.shared.advance()
-            c.refreshBackground() // .stage 状态变化后刷新背景层
-            c.syncAudio()         // .playBGM/.playSE/.playVoice 状态变化后同步起停
+            c.refreshStage()  // .stage 图层变化刷新画面（背景/立绘 crossfade）+ 消费 shake
+            c.syncAudio()     // .playBGM/.playSE/.playVoice 状态变化后同步起停
 
             // 显示当前对话文本（若有）
             if let text = EfFFI.shared.dialogueText, !text.isEmpty {

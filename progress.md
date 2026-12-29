@@ -176,3 +176,94 @@
   ENGINE_DIR 指向不存在的 tools/engine/efcore。已修两脚本 + 工作流加 tee/::error:: annotations 管道
   （下次失败可匿名读日志尾部）。重推 a155f63 → run 52138725302。
   注：浏览器自动化可行（IAB 打开 GitHub 页面正常），但日志需登录，annotations 不需要。
+- 第6轮 a155f63：路径修复生效（script_vm/resource 都编译过，resource 仅2个unused警告），但脚本在
+  runtime.cpp 编译开始前无声死亡，job 仅13秒。annotations 被每步10条上限截断，且顺序存疑，真报错丢失。
+  对策：build_engine.sh 加 BEGIN/OK/FAILED 逐文件探针；工作流改全量重定向+grep error 行上报；
+  resource.cpp 两个未用函数加 [[maybe_unused]] 消警告。重推 cd0cd75 → run 52140229925。
+  备注：runner 抢占近两轮都成功（容量似乎缓解）。
+- 第7轮 cd0cd75 又抽不到 runner（容量抽签间歇性失败）。已把 gen_project/xcodebuild 步骤也接入
+  error 行→annotations 上报（41b457d），推一次=一次重试+管道补全。run 52142529966 排队中。
+- 当前流水线全程可诊断：engine/gen_project/xcodebuild 三步失败均会匿名可见关键报错。
+- 第8轮 41b457d 抢到 runner，探针定位真错：runtime_bridge.cpp:5 fatal error 'ef_bridge.h' not found
+  （头文件在 app/，引擎 CXXFLAGS 没含该目录）。修：build_engine.sh 加 -I$REPO_DIR/app + 探针 rc 准确捕获。
+  重推 bd742c5 → run 52143721854。下一步预期：引擎四文件全过 → gen_project → xcodebuild/Swift 错误登场。
+- 第9轮 bd742c5 又抽不到 runner。等待期本地预审 Swift 侧：EfFFI.swift 的 @_silgen_name 15/15 与
+  ef_bridge.h 完全一致（此前误读，无问题）；project.yml 修了两个非法 build setting
+  （UIREQUIRED_FULLSCREEN/UISUPPORTEDORIENTATIONS → INFOPLIST_KEY_UIRequiresFullScreen、
+  UISupportedInterfaceOrientations_iPad）。推 698364b → run 52146105403（自带重试）。
+- 第10轮 a42b51c（计数器文件方案避免噪音提交）runner 抢到，run 52148334309 in_progress。
+  预期：引擎编译应全过（-I app 修复后），看 gen_project/xcodebuild 表现。
+- 第10轮 a42b51c 里程碑：**引擎编译步骤首次通过**！死在 gen_project：XcodeGen 报
+  "Unknown Target type: static-library"（正确类型名是 library.static）。已修 project.yml，
+  推 723de7a → run 52148457795。下一步：gen_project 过后即 xcodebuild/Swift。
+- 第11轮 723de7a 未抢到 runner。第12轮 1a6e0bd（计数器 bump）→ run 52150789405 排队中。
+- 第12轮 1a6e0bd 未抢到。第13轮 73ca840 → run 52153063786 排队中。抽签成功率走低（UTC 周六深夜），
+  若连续失败改为 20-30 分钟间隔重试，直至北京时间 9-13 点错峰窗口。
+- 第13轮 73ca840 未抢到（连续4轮）。改策略：25 分钟间隔错峰重试，每轮由会话诊断后再定。
+- 已知待验证修复：XcodeGen library.static（引擎编译已全绿）。
+- 第14轮 579d302 抢到 runner，首次出现真 Swift 编译错误（4 个，来自 xcodebuild）：
+  1) PlayerViewController:69 numberOfTouchesRequired on UIPinchGestureRecognizer（无该成员）
+  2) PlayerViewController:185 self?.renderer 不存在（应 self?.advanceScript）
+  3) EfFFI.swift:26 UnsafeMutablePointer→UnsafePointer 类型不匹配 + Int→Int32
+  已全部修复 → 8b38a72 → run 52179639322 in_progress。
+- 第16轮 run 52181091792 排队中（macOS arm64 runner 容量饱和）。本轮带两重改进：
+  1) xcodebuild 日志 -A15 捕获 Undefined symbols 具体名称（修复 10 条 annotations 截断问题）
+  2) 项目 OTHER_LDFLAGS 加 -lz -lc++（resource.cpp 用到 zlib inflate，主动补链接）
+- 背景 poller 已挂：exec_68a5a7de，最长 ~50min
+- 2026-12-28 当前：GitHub 匿名 API 额度耗尽（0/60，约 36 分钟后重置），无法查询 run 52181091792（带 -lz/-lc++ 修复 + -A15 符号捕获）状态；前一轮 52180676323 也排队未观测到结论。
+- 已知链接失败：Undefined symbols for arm64（具体符号名被 10 条 annotations 上限截断，-A15 管道已在 52180676323/52181091792 中部署，待配额恢复后读取）。
+- 项目 OTHER_LDFLAGS 已加 -lz -lc++（resource.cpp 用 zlib inflate，推测缺链接）。
+- C++ 引擎：全绿。XcodeGen library.static：已修。Swift 编译：4 错误已全修（pinch gesture/renderer/C 字符串数组/Int32）。下一关卡：链接器符号。
+EOF
+echo done
+- 🎉 2026-12-28：CI 成功！Run 52187844322 (sha f328b68) **completed success**。
+  artifact: EfApp-unsigned-ipa (70 KB)，artifact id 18008275486。
+  完整链路：checkout → xcodegen → C++ 引擎编译（全绿）→ XcodeGen 项目生成 → Swift 编译（4 错误已修）→ 链接（已加 -lz -lc++）→ IPA 打包 → artifact 上传。
+- 下一步：用 Sideloadly + 个人 Apple ID 对 EfApp-unsigned.ipa 重签，侧载到 iPad。Swift 侧从未真机验证，预计 1-3 轮调整。
+- 所有任务完成，可收尾。
+- 用户侧载报错 (code -77)：Info.plist has no CFBundleIdentifier。根因：project.yml 的
+  options.bundleId/packageName 不是 XcodeGen 合法选项（应为 bundleIdPrefix），生成的
+  Info.plist 无 bundle id；构建时禁签名所以 CI 没拦住，Sideloadly 重签才炸。
+  修：options 改 bundleIdPrefix + EfApp 显式 PRODUCT_BUNDLE_IDENTIFIER + 版本号。
+  推 a736e38 → run 52311097869。
+- 🎉 Bundle ID 修复验证通过：run 52311097869 (a736e38) **success**，新 artifact EfApp-unsigned-ipa
+  (70298 bytes，2027-03-28 过期)。用户可重新下载 → Sideloadly 重签 → 侧载。
+- 用户问"怎么导入游戏"。盘点 import/：scr89/se138/bgm92/st1192/sys259/bg6570/mov3/voice10047，
+  共约1.9万文件、数 GB。App 端：启动器 fileImporter 选文件夹=资产根目录，读 <根>/scr/xxx.sc。
+- 发现坑：UIFileSharingEnabled/LSSupportsOpeningDocumentsInPlace 不在 INFOPLIST_KEY_* 支持列表，
+  生成 plist 无此键 → iTunes 文件共享看不到 App，USB 导入不通。
+  修：换 XcodeGen 真 Info.plist（info.properties 全量：文件共享+横屏+启动屏+版本）。
+  推 f0d819d → run 52315459843。
+- 用户已装上 IPA 并在 App 内导入 scr——"待接入 Metal/CoreText 渲染"是占位：启动器根本没接
+  PlayerViewController。已修 984915a：①Representable 返回真 PlayerViewController 并传 gamePath
+  ②viewDidLoad 补 EfFFI.setArchives([root])（此前没人调，startScript 必失败）
+  ③根目录归一化：直接选 scr 文件夹时取父目录（<根>/scr/xxx.sc 路径约定）。
+  注意 EfFFI 是单例，advanceScript 需先 tap 才显示首条文本。
+- 🎉 双修复 IPA 产出成功：run 52320715539 (sha 70ca66b) **completed success**。
+  artifact: EfApp-unsigned-ipa (72 KB，artifact id 18062164089，2027-03-28 过期)。
+  包含：Info.plist 文件共享（可 USB 导入 import/）+ 播放器接线（真 PlayerViewController，触摸推进+选择肢）。
+  下载页：https://github.com/ganyemuyouji/ef-ios/actions/runs/52320715539
+  下一步：用户下载 → Sideloadly 重签 → 侧载到 iPad → USB 导入 import/ → 验证点屏幕推进对话。
+- 用户真机反馈（2026-12-29）：对话推进✅；无画面/无声/菜单无反应。
+  勘察结论：引擎内部 .stage 图层与 audio 状态早已维护（handle_stage/audio_ 完整），
+  访问器 layers()/audio() 已存在，只缺 C ABI 导出与外壳消费。
+  数据格式：贴图=裸文件名（<根>/bg/xxx.png，PNG 原生解码零障碍）；BGM/语音=OGG（iOS 不支持，需下轮接解码）。
+  第18轮 f794796：①bridge 导出 layer_count/texture/visible + bgm/se/voice ②Swift EfFFI 封装
+  ③PlayerViewController 加 backgroundView（UIImageView, <根>/bg/<名>.png, aspectFill）+
+  advanceScript 后 refreshBackground ④openMenu 实现存档/读档（槽1，Documents/saves/slot1.sav，save/load ABI 原有）。
+  run 52542546939 in_progress。音频（OGG 解码）留下轮。
+- 🎉 第18轮成功：run 52542546939 (f794796) success，artifact EfApp-unsigned-ipa（含背景渲染+菜单存读档）。
+  用户验证路径：重签侧载 → iTunes 传完整 import（含 bg 2.5G）→ 导入 → 点屏幕看背景切换 + ≡ 菜单存读档。
+  下轮：OGG 音频解码（stb_vorbis 方案）。
+- 用户反馈"对话内容只有一部分，不完整"。本机 zig 全量比对（89 脚本，引擎 dump vs sc_walk 真值）结论：
+  ①引擎内容与已验证 Python 参考一致，且比 Python 更正确（Python split 把全角空格当分隔符反而截断）；
+  ②真差异=9 行 ASCII 空格截断（'Come on' 类）→ handle_message 改"余下整段"语义，本机验证 300_01 恢复 110 条含歌；
+  ③真机上首条对话不显示的根因：startScript 内部已运行至首个 .message 暂停，但外壳只在 advance() 后刷新文字框
+  → 首条被第一次点按跳过。已修：startScript 后立即显示 dialogueText。推 1a00e85 → run 52549772348。
+  方法论教训：dump 探针必须含 start() 期间的显示；对齐脚本 norm 要统一 @/# 前缀与全角空格约定。
+- OGG 音频轮完成（6a6555b）：stb_vorbis v1.25（公有领域）入 engine/efcore/audio/；
+  audio_decode.cpp OGG→PCM16 WAV（RIFF 头回填）；ABI ef_audio_decode_ogg_to_wav；
+  Swift EfAudio（BGM 循环/语音/音效增量同步，"*"=停，tmp/efaudio 缓存，AVAudioSession .playback）。
+  本机 zig 验证：ef#01.ogg → 21MB WAV（2ch/44.1kHz）✓。voice 文件无扩展名但同为 OggS ✓。
+  注意 stb_vorbis.c 只 #include 不单独编译（避免重复符号）；project.yml/build_engine.sh 均已加 audio_decode.cpp。
+  run 52551076735（含轮19对话修复+轮20音频）监视中。

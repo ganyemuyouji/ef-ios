@@ -136,6 +136,25 @@ final class EfFFI {
         guard let p = p else { return "" }
         return String(cString: p)
     }
+
+    /// 解码 OGG → WAV（结果缓存于 tmp/efaudio，按源路径去重；失败返回 nil）
+    func decodeOGGToCachedWAV(sourcePath: String) -> URL? {
+        let fm = FileManager.default
+        let cacheDir = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("efaudio", isDirectory: true)
+        try? fm.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        let key = sourcePath
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+        let outURL = cacheDir.appendingPathComponent(key + ".wav")
+        if fm.fileExists(atPath: outURL.path) { return outURL }
+        let ok = sourcePath.withCString { inP in
+            outURL.path.withCString { outP in
+                ef_audio_decode_ogg_to_wav(inP, outP)
+            }
+        }
+        return ok == 1 ? outURL : nil
+    }
 }
 
 // 导出 C ABI 符号（实际实现在 C++ Runtime 的桥接实现文件中）
@@ -183,3 +202,7 @@ private func ef_runtime_bgm(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
 private func ef_runtime_se(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
 @_silgen_name("ef_runtime_voice")
 private func ef_runtime_voice(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+
+// ---- OGG 解码（stb_vorbis；输出 PCM16 WAV）----
+@_silgen_name("ef_audio_decode_ogg_to_wav")
+private func ef_audio_decode_ogg_to_wav(_ in_path: UnsafePointer<CChar>?, _ out_path: UnsafePointer<CChar>?) -> Int32

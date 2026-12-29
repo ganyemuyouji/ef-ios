@@ -43,6 +43,7 @@ class PlayerViewController: UIViewController {
         let speaker = EfFFI.shared.dialogueSpeaker ?? ""
         textBox.text = speaker.isEmpty ? text : "\(speaker)\n\(text)"
     }
+    EfAudio.shared.assetRoot = assetRoot
 
         // Metal 视图（后续接入 EfRenderer，由 C++ Runtime 驱动）
         mtkView = MTKView(frame: view.bounds)
@@ -157,6 +158,12 @@ class PlayerViewController: UIViewController {
 
     // MARK: - 背景渲染与存档
 
+    /// advance 后同步音频（BGM 循环 / 语音 / 音效），由 EfRenderer 调用
+    func syncAudio() {
+        EfAudio.shared.assetRoot = assetRoot
+        EfAudio.shared.syncState()
+    }
+
     /// advance 后按图层状态刷新背景：取第一个可见且非空贴图的层，从 <资产根>/bg/ 读 PNG
     func refreshBackground() {
         let fm = FileManager.default
@@ -243,6 +250,7 @@ class PlayerViewController: UIViewController {
             guard let c = controller else { return false }
             let advanced = EfFFI.shared.advance()
             c.refreshBackground() // .stage 状态变化后刷新背景层
+            c.syncAudio()         // .playBGM/.playSE/.playVoice 状态变化后同步起停
 
             // 显示当前对话文本（若有）
             if let text = EfFFI.shared.dialogueText, !text.isEmpty {

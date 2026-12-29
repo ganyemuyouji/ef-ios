@@ -47,6 +47,9 @@ const char* ef_runtime_bgm(void* rt);
 const char* ef_runtime_se(void* rt);
 const char* ef_runtime_voice(void* rt);
 
+// OGG → WAV 解码（stb_vorbis；iOS 不原生支持 Vorbis）。1 成功 / 0 失败。
+int ef_audio_decode_ogg_to_wav(const char* in_path, const char* out_path);
+
 #ifdef __cplusplus
 }
 #endif

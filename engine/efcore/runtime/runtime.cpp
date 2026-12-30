@@ -120,7 +120,7 @@ bool Runtime::on_directive(const std::string& name, const std::string& args) {
         if (!line_shown_) {
             const TextLine prev = text_;
             handle_message(args);   // 首次：显示文本，置 line_shown_=true
-            if (text_.content == "\a") {
+            if (text_.content.empty() || text_.content == "\a") {
                 //  = 提示音标记行（原作不显示文本）；保留上一条可见文本并直接放行
                 text_ = prev;
                 line_shown_ = false;
@@ -150,6 +150,7 @@ bool Runtime::on_directive(const std::string& name, const std::string& args) {
             const auto& c = choices_[selected_];
             selected_ = -1;
             choices_.clear();
+            if (c.label.empty()) return true;  // 防御：无标签选择肢不跳转（当前脚本未出现）
             return vm_.jump_to(c.label);
         }
         // 首次触发：解析 "文本:label 文本2:label2 ..."，收集选择肢，暂停等待外壳
@@ -168,7 +169,9 @@ bool Runtime::on_directive(const std::string& name, const std::string& args) {
     }
     if (name == "movie") {
         audio_.se.clear();
-        const std::string f = first_token(args);
+        // 格式：.movie 0 <file.avi> 800 600 <f|t>——文件名是第 2 段（首段是编号）
+        const std::string t0 = first_token(args);
+        const std::string f = first_token(rest_after(args, t0.size()));
         movie_file_ = (f.empty() || f == "*") ? "" : f;  // 外壳据变化起停 AVPlayer
         return true;
     }
@@ -226,20 +229,28 @@ void Runtime::handle_message(const std::string& args) {
             if (!s.empty() && (s[0] == '@' || s[0] == '#')) s.erase(0, 1);
             return s;   // @千寻/#千寻 → 千寻（@/# 同为角色名前缀）
         };
+        std::string speaker, content;
         if (n >= 3 && tok[1].find('-') != std::string::npos) {
-            text_.speaker = strip(tok[2]);      // 4段：ms voice-id 角色 文本
-            text_.content = rest(end[2]);
+            speaker = strip(tok[2]);            // 4段：ms voice-id 角色 文本
+            content = rest(end[2]);
             audio_.voice = tok[1];              // 台词自带语音 ID → 外壳据此播 voice/<id>（此前被丢弃致无语音）
         } else if (n >= 3) {
-            text_.speaker = strip(tok[1]);      // 3段：ms 角色 文本
-            text_.content = rest(end[1]);
+            speaker = strip(tok[1]);            // 3段：ms 角色 文本
+            content = rest(end[1]);
         } else if (n == 2) {
-            text_.speaker.clear();              // 2段：旁白
-            text_.content = rest(end[0]);
+            content = rest(end[0]);             // 2段：旁白
         } else {
-            text_.speaker.clear();
-            text_.content = args;
+            content = args;
         }
+        // （响铃）/ 等控制标记：原作不显示，从可见文本剥除（纯标记行由 on_directive 静默放行）
+        std::string cleaned;
+        for (std::size_t k = 0; k < content.size(); ++k) {
+            if (content[k] == '\\' && k + 1 < content.size() &&
+                (content[k+1] == 'a' || content[k+1] == 'v')) { ++k; continue; }
+            cleaned += content[k];
+        }
+        text_.speaker = speaker;
+        text_.content = cleaned;
         text_valid_ = true;
         line_shown_ = true;      // 下次 advance 重试本行时放行
     }

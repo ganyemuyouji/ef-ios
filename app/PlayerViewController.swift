@@ -64,6 +64,7 @@ class PlayerViewController: UIViewController {
         startTypewriter(full: speaker.isEmpty ? text : "\(speaker)\n\(text)")
     }
     EfAudio.shared.assetRoot = assetRoot
+    EfAudio.shared.syncState()  // 首句语音随文本立即播放（原先要等第一次点按）
 
         // Metal 视图（后续接入 EfRenderer，由 C++ Runtime 驱动）
         mtkView = MTKView(frame: view.bounds)
@@ -491,6 +492,12 @@ class PlayerViewController: UIViewController {
         func advanceScript() -> Bool {
             guard let c = controller else { return false }
             let advanced = EfFFI.shared.advance()
+            if !advanced {
+                // 推进失败（跳转错误等）或已到结局：明确提示，不再原地空转
+                let err = EfFFI.shared.errorMessage
+                c.showHint(err.isEmpty ? "已到结局" : "推进出错：" + err)
+                return false
+            }
             c.refreshStage()  // .stage 图层变化刷新画面（背景/立绘 crossfade）+ 消费 shake
             c.syncAudio()     // .playBGM/.playSE/.playVoice 状态变化后同步起停
             c.onAdvanced()    // 自动模式调度

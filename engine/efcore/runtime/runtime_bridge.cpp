@@ -219,6 +219,16 @@ float ef_runtime_get_voice_volume(void* rt) {
     return runtime ? runtime->voice_volume() : 1.0f;
 }
 
+const char* ef_runtime_error(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? runtime->error().c_str() : "";
+}
+
+int ef_runtime_finished(void* rt) {
+    Runtime* runtime = get_runtime(rt);
+    return runtime ? (runtime->finished() ? 1 : 0) : 0;
+}
+
 } // extern "C"
 } // namespace runtime
 } // namespace efcore

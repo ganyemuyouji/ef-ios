@@ -60,6 +60,10 @@ float ef_runtime_get_bgm_volume(void* rt);
 float ef_runtime_get_se_volume(void* rt);
 float ef_runtime_get_voice_volume(void* rt);
 
+// 状态查询（外壳提示用）
+const char* ef_runtime_error(void* rt);
+int ef_runtime_finished(void* rt);
+
 #ifdef __cplusplus
 }
 #endif

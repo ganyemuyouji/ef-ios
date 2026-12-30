@@ -298,3 +298,12 @@ echo done
   WHITE/BLACK/事件图——原作的白闪/黑场转场层，被当持久图层渲染成黑块。
   修：vista_window* 层改闪屏逻辑（显示 0.25s → 0.3s 淡出），专用 flashView 置于立绘上/文字下。
   已推送并重启重试循环（exec_117004b4）。
+- 用户反馈"角色对话没声音"。根因：台词语音 ID 在 4段 .message 第 2 段（chi-300_01-0003），
+  handle_message 解析后丢弃——audio_.voice 只被 30 处 .playVoice 设置，数千行台词语音全丢。
+  修：4段分支 audio_.voice = tok[1]（EfAudio 按变化播 voice/<id>，文件已验证存在）。
+- 同时 .chain 实现验证通过：全游戏链 300_01→…→结局 20040 条 finished=1。
+- 连同前一项：.chain 接续 + \a 提示音行放行（保留上一条可见文本）已提交，重试循环监视中。
+- 自查批（2026-12-30）：①.movie 文件名取第 2 段（原取前导数字"0"，视频永不播）②select 空标签防御
+  ③advance 失败/结局经 ef_runtime_error/finished ABI 提示到 UI（不再原地空转）④首句语音随启动立即播
+  ⑤\a/\v 控制标记从可见文本剥离（45 行受损；纯标记行静默放行）——全游戏链验证 19807 条 0 残留 finished=1。
+  方法论：python 补丁经 heredoc 会吃反斜杠——C++ 字符字面量用 chr() 构造或事后 sed 校验。

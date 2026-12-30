@@ -141,6 +141,16 @@ final class EfFFI {
     }
 
     /// 当前 .movie 视频文件名（空=无/停止）
+    var errorMessage: String {
+        guard let rt = rt else { return "" }
+        return cString(ef_runtime_error(rt))
+    }
+
+    var finished: Bool {
+        guard let rt = rt else { return false }
+        return ef_runtime_finished(rt) == 1
+    }
+
     var movieFile: String? {
         guard let rt = rt else { return nil }
         let s = cString(ef_runtime_movie(rt))
@@ -241,3 +251,8 @@ private func ef_runtime_get_bgm_volume(_ rt: OpaquePointer?) -> Float
 private func ef_runtime_get_se_volume(_ rt: OpaquePointer?) -> Float
 @_silgen_name("ef_runtime_get_voice_volume")
 private func ef_runtime_get_voice_volume(_ rt: OpaquePointer?) -> Float
+
+@_silgen_name("ef_runtime_error")
+private func ef_runtime_error(_ rt: OpaquePointer?) -> UnsafePointer<CChar>?
+@_silgen_name("ef_runtime_finished")
+private func ef_runtime_finished(_ rt: OpaquePointer?) -> Int32

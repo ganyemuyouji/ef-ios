@@ -286,3 +286,11 @@ echo done
   ②Settings.swift 漏列 project.yml sources。均已修（commit 后重推），自主重试循环已重启。
   教训：批量 python 补丁在断言失败时整体不落盘，且串行补丁的 old 串依赖前序成功——
   大改后应 grep 校验关键符号（assetRoot/新类名）再提交。
+- 又一编译错：EfLayer 缺 name（refreshStage 按层名分流，但 bridge 没导出层名）。
+  补 ef_runtime_layer_name ABI（bridge.h/cpp + EfLayer.name）。推 95c9f13，重试循环重启。
+  教训：refreshStage 依赖的 EfLayer 字段在写 Swift 时就要对照 ABI 清单，不能事后补。
+- 🎉🎉 全功能 IPA 产出！run 52582332548 (sha edbcc8b 之后) **completed success**（自主重试循环第 22 轮）。
+  含：声音（OGG）/立绘图层/crossfade+shake+打字机+明朝体/backlog/自动模式/3槽存档/OP-ED AVPlayer/设置面板。
+  artifact EfApp-unsigned-ipa。下载页：https://github.com/ganyemuyouji/ef-ios/actions/runs/52582332548
+  验收：重签侧载 → iTunes 重新导入全量 import（mov 用新 mp4）→ App 导入 → 全功能试玩。
+  待办仅剩：CG 鉴赏（用户标注可取舍）。

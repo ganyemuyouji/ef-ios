@@ -21,6 +21,9 @@ class PlayerViewController: UIViewController {
     // 立绘/前层容器（.stage 非 * 层；每层一个 UIImageView）
     private let stageContainer = UIView()
     private var spriteViews: [String: UIImageView] = [:]
+    // 闪屏层（vista_window* = 原作白闪/黑场转场，显示约 0.25s 即淡出，不持久）
+    private let flashView = UIImageView()
+    private var flashWork: DispatchWorkItem?
     // 打字机状态
     private var typingTimer: Timer?
     private var typingFull = ""
@@ -87,6 +90,18 @@ class PlayerViewController: UIViewController {
             stageContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             stageContainer.topAnchor.constraint(equalTo: view.topAnchor),
             stageContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+
+        // 闪屏层（白闪/黑场，短暂显示）
+        flashView.contentMode = .scaleToFill
+        flashView.isHidden = true
+        flashView.translatesAutoresizingMaskIntoConstraints = false
+        view.insertSubview(flashView, aboveSubview: stageContainer)
+        NSLayoutConstraint.activate([
+            flashView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            flashView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            flashView.topAnchor.constraint(equalTo: view.topAnchor),
+            flashView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 
         // 文字框（对话/旁白，简体中文；明朝体更贴 VN 质感，缺失回退系统体）
@@ -289,6 +304,12 @@ class PlayerViewController: UIViewController {
                 setBackground(layer.visible ? layer.texture : "", fm: fm)
                 continue
             }
+            // vista_window* 是原作的白闪/黑场转场层（贴图=WHITE/BLACK/事件图），
+            // 显示约 0.25s 后淡出；若当持久图层会变成盖住画面的黑块（真机实证）
+            if layer.name == "vista_window.png" || layer.name == "vista_window2.png" {
+                if layer.visible { flashOverlay(layer.texture, fm: fm) }
+                continue
+            }
             let v = spriteView(for: layer.name)
             guard layer.visible, !layer.texture.isEmpty,
                   let path = resolveTexture(layer.texture, fm: fm),
@@ -307,6 +328,22 @@ class PlayerViewController: UIViewController {
             UIView.transition(with: v, duration: 0.35,
                               options: [.transitionCrossDissolve]) { v.image = nil }
         }
+    }
+
+    /// 白闪/黑场：短暂显示后淡出
+    private func flashOverlay(_ tex: String, fm: FileManager) {
+        guard !tex.isEmpty, tex != "*", let path = resolveTexture(tex, fm: fm),
+              let img = UIImage(contentsOfFile: path) else { return }
+        flashView.image = img
+        flashView.isHidden = false
+        flashWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            UIView.transition(with: self.flashView, duration: 0.3,
+                              options: [.transitionCrossDissolve]) { self.flashView.isHidden = true }
+        }
+        flashWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 
     private func setBackground(_ tex: String, fm: FileManager) {

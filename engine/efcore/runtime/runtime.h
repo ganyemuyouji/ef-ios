@@ -112,6 +112,7 @@ private:
     AudioState audio_;
     bool shake_pending_ = false;
     std::string movie_file_;
+    std::string pending_chain_;  // .chain 待加载的下一章脚本
     int pending_wait_ms_ = 0;
     std::vector<Choice> choices_;
     int selected_ = -1;

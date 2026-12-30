@@ -102,6 +102,12 @@ bool Runtime::advance() {
         error_ = vm_.error();
         return false;
     }
+    if (!pending_chain_.empty()) {
+        // .chain <file.sc>：章与章接续——加载下一脚本（globals 保留）并继续到下一个暂停点
+        const std::string next = pending_chain_;
+        pending_chain_.clear();
+        if (!start(next.substr(0, next.find('.')))) return false;
+    }
     return true;
 }
 
@@ -109,9 +115,17 @@ bool Runtime::on_directive(const std::string& name, const std::string& args) {
     if (std::getenv("EFDBG"))
         std::fprintf(stderr, "[dir] %s shown=%d\n", name.c_str(), (int)line_shown_);
     if (name == "stage")        { handle_stage(args); return true; }
+    if (name == "chain")        { pending_chain_ = first_token(args); return true; }
     if (name == "message") {
         if (!line_shown_) {
+            const TextLine prev = text_;
             handle_message(args);   // 首次：显示文本，置 line_shown_=true
+            if (text_.content == "\a") {
+                //  = 提示音标记行（原作不显示文本）；保留上一条可见文本并直接放行
+                text_ = prev;
+                line_shown_ = false;
+                return true;
+            }
             return false;           // 暂停，等外壳渲染后再 advance 续行
         }
         line_shown_ = false;        // 重试：放行并复位（翻转语义）
@@ -215,6 +229,7 @@ void Runtime::handle_message(const std::string& args) {
         if (n >= 3 && tok[1].find('-') != std::string::npos) {
             text_.speaker = strip(tok[2]);      // 4段：ms voice-id 角色 文本
             text_.content = rest(end[2]);
+            audio_.voice = tok[1];              // 台词自带语音 ID → 外壳据此播 voice/<id>（此前被丢弃致无语音）
         } else if (n >= 3) {
             text_.speaker = strip(tok[1]);      // 3段：ms 角色 文本
             text_.content = rest(end[1]);

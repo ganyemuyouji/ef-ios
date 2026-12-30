@@ -294,3 +294,7 @@ echo done
   artifact EfApp-unsigned-ipa。下载页：https://github.com/ganyemuyouji/ef-ios/actions/runs/52582332548
   验收：重签侧载 → iTunes 重新导入全量 import（mov 用新 mp4）→ App 导入 → 全功能试玩。
   待办仅剩：CG 鉴赏（用户标注可取舍）。
+- 用户反馈"对话中黑块覆盖游戏画面"。定位：vista_window/vista_window2 层（121 处）贴图是
+  WHITE/BLACK/事件图——原作的白闪/黑场转场层，被当持久图层渲染成黑块。
+  修：vista_window* 层改闪屏逻辑（显示 0.25s → 0.3s 淡出），专用 flashView 置于立绘上/文字下。
+  已推送并重启重试循环（exec_117004b4）。

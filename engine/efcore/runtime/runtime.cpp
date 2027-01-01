@@ -264,7 +264,7 @@ void Runtime::handle_message(const std::string& args) {
 
     bool Runtime::save(int slot, const std::string& path) {
         (void)slot;
-        std::string json = Runtime::serialize_runtime(*this);
+        std::string json = serialize_runtime(*this);
         std::ofstream f(path, std::ios::trunc);
         if (!f) {
             error_ = "无法写入存档: " + path;
@@ -285,7 +285,7 @@ void Runtime::handle_message(const std::string& args) {
         ss << f.rdbuf();
         std::string json = ss.str();
         
-        if (!Runtime::deserialize_runtime(json, *this)) {
+        if (!deserialize_runtime(json, *this)) {
             error_ = "存档格式错误";
             return false;
         }

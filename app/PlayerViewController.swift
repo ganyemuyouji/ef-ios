@@ -439,8 +439,7 @@ class PlayerViewController: UIViewController {
         if let text = EfFFI.shared.dialogueText, !text.isEmpty {
             let speaker = EfFFI.shared.dialogueSpeaker ?? ""
             finishTyping()
-            textBox.text = speaker.isEmpty ? text : "\(speaker)
-\(text)"
+            textBox.text = speaker.isEmpty ? text : "\(speaker)\n\(text)"
         }
         refreshStage()
         syncAudio()

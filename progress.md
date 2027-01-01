@@ -312,3 +312,9 @@ echo done
   + chain 接续 + 台词语音 + 黑块闪屏化。artifact EfApp-unsigned-ipa。
   下载页：https://github.com/ganyemuyouji/ef-ios/actions/runs/52787665396
   待用户总验收；仅剩 CG 鉴赏（可取舍）。
+- 上交前自查批（2027-01-01，7e12d7f）：
+  ①project.yml EfCore 补 runtime_save_load.cpp（iOS 链接需要）
+  ②doLoad 读档后同步 UI（textBox/背景/立绘/音频按存档状态恢复）
+  ③load 反序列化开头清 pending_chain_（防 start→advance 递归跳章）
+  ④\a/\v 控制标记剥离泛化（45 行受损文本修复；纯标记行 39 处静默放行）
+  本机全游戏链验证：19768 条、标记零残留、finished=1。CI 监控中。

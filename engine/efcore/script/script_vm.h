@@ -43,6 +43,16 @@ struct Host {
     }
 };
 
+// VM 可序列化状态快照（存档/读档用）
+struct VmState {
+    std::string script_name;
+    std::size_t pc = 0;
+    std::unordered_map<std::string, std::int64_t> vars;
+    bool paused = false;
+    bool finished = false;
+    std::string error;
+};
+
 class Vm {
 public:
     explicit Vm(Host& host) : host_(host) {}
@@ -53,6 +63,10 @@ public:
     bool paused() const { return paused_; }
     bool finished() const { return finished_; }
     const std::string& error() const { return error_; }
+
+    // 状态快照（存档/读档用）
+    VmState get_state() const;
+    void restore_state(const VmState& st);
 
     // 全局变量（.setGlobal/.if 共用；跨脚本存活由外壳持久化）
     void set_var(std::string name, std::int64_t v) { vars_[std::move(name)] = v; }

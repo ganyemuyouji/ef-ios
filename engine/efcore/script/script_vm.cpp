@@ -82,6 +82,26 @@ void Vm::load(Script s) {
     error_.clear();
 }
 
+VmState Vm::get_state() const {
+    VmState st;
+    st.script_name = script_.name;
+    st.pc = pc_;
+    st.vars = vars_;
+    st.paused = paused_;
+    st.finished = finished_;
+    st.error = error_;
+    return st;
+}
+
+void Vm::restore_state(const VmState& st) {
+    // 脚本本体不恢复（pc 对应当前已加载脚本）；恢复位置/变量/标志
+    pc_ = st.pc;
+    vars_ = st.vars;
+    paused_ = st.paused;
+    finished_ = st.finished;
+    error_ = st.error;
+}
+
 bool Vm::jump(const std::string& label) {
     auto it = script_.labels.find(label);
     if (it == script_.labels.end()) {

@@ -66,6 +66,7 @@ targets:
       - path: ../engine/efcore/resource/resource.cpp
       - path: ../engine/efcore/runtime/runtime.cpp
       - path: ../engine/efcore/runtime/runtime_bridge.cpp
+      - path: ../engine/efcore/runtime/runtime_save_load.cpp
       # OGG→WAV 解码（stb_vorbis.c 由 audio_decode.cpp #include，不单独编译，避免重复符号）
       - path: ../engine/efcore/audio/audio_decode.cpp
     settings:

@@ -431,7 +431,20 @@ class PlayerViewController: UIViewController {
 
     private func doLoad(_ slot: Int) {
         let ok = EfFFI.shared.load(slotId: slot, path: savePath(slot))
-        showHint(ok ? "已读档（槽\(slot)）——恢复全局变量，继续点屏幕推进" : "读档失败（槽\(slot) 无存档？）")
+        guard ok else {
+            showHint("读档失败（槽\(slot) 无存档或格式错误）")
+            return
+        }
+        // 读档后同步 UI：文本/画面/音频按存档状态恢复
+        if let text = EfFFI.shared.dialogueText, !text.isEmpty {
+            let speaker = EfFFI.shared.dialogueSpeaker ?? ""
+            finishTyping()
+            textBox.text = speaker.isEmpty ? text : "\(speaker)
+\(text)"
+        }
+        refreshStage()
+        syncAudio()
+        showHint("已读档（槽\(slot)）")
     }
 
     private func showHint(_ text: String) {

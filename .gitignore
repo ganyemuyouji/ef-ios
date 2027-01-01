@@ -31,3 +31,8 @@ __pycache__/
 *.zip
 *.tar.gz
 *.7z
+
+# 化学学习资料（与 ef-ios 无关，勿入库）
+chem_src/
+chem_work/
+chem_scripts/

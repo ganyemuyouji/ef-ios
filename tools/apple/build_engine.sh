@@ -20,6 +20,7 @@ SRCS=(
   "$ENGINE_DIR/resource/resource.cpp"
   "$ENGINE_DIR/runtime/runtime.cpp"
   "$ENGINE_DIR/runtime/runtime_bridge.cpp"
+  "$ENGINE_DIR/runtime/runtime_save_load.cpp"
   "$ENGINE_DIR/audio/audio_decode.cpp"
 )
 # archive/paz_archive.cpp 不再参与构建：设备端只读解包后的明文资产，

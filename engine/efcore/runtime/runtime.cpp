@@ -1,6 +1,7 @@
 // Runtime — 实现。见 runtime.h。
 
 #include "runtime.h"
+#include "runtime_save_load.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -102,11 +103,16 @@ bool Runtime::advance() {
         error_ = vm_.error();
         return false;
     }
+    // 处理章节跳转：如果有待处理的 .chain，加载下一章并继续运行到首个暂停点
     if (!pending_chain_.empty()) {
-        // .chain <file.sc>：章与章接续——加载下一脚本（globals 保留）并继续到下一个暂停点
         const std::string next = pending_chain_;
         pending_chain_.clear();
         if (!start(next.substr(0, next.find('.')))) return false;
+        // 新章节已加载，继续运行直到首个暂停点（.message/.wait/.select 等）
+        if (!vm_.run()) {
+            error_ = vm_.error();
+            return false;
+        }
     }
     return true;
 }
@@ -258,12 +264,32 @@ void Runtime::handle_message(const std::string& args) {
 
     bool Runtime::save(int slot, const std::string& path) {
         (void)slot;
-        return save_globals(path);
+        std::string json = Runtime::serialize_runtime(*this);
+        std::ofstream f(path, std::ios::trunc);
+        if (!f) {
+            error_ = "无法写入存档: " + path;
+            return false;
+        }
+        f << json;
+        return f.good();
     }
 
     bool Runtime::load(int slot, const std::string& path) {
         (void)slot;
-        return load_globals(path);
+        std::ifstream f(path, std::ios::binary);
+        if (!f) {
+            error_ = "无法读取存档: " + path;
+            return false;
+        }
+        std::stringstream ss;
+        ss << f.rdbuf();
+        std::string json = ss.str();
+        
+        if (!Runtime::deserialize_runtime(json, *this)) {
+            error_ = "存档格式错误";
+            return false;
+        }
+        return true;
     }
 
     bool Runtime::save_globals(const std::string& path) {

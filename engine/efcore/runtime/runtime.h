@@ -83,14 +83,21 @@ public:
     const std::vector<Choice>& choices() const { return choices_; }
     void select(int index) { selected_ = index; }  // 不清空 choices_，供 VM 重执行 .select 时查找目标标签
 
-    // 存档/读档：将全局变量写入/读取 JSON 文本文件（slot 为存档槽号）。
+    // 存档/读档：保存/恢复完整运行时状态（含 VM、图层、音频、文本、选择肢、全局变量等）。
     bool save(int slot, const std::string& path);
     bool load(int slot, const std::string& path);
+
+    // 兼容旧版：仅保存/读取全局变量（JSON 行格式 key=value）。
+    bool save_globals(const std::string& path);
+    bool load_globals(const std::string& path);
 
     // 音量设置（供外壳调用，作用于 AudioState）。
     void set_bgm_volume(float v) { audio_.bgm_volume = v; }
     void set_se_volume(float v) { audio_.se_volume = v; }
     void set_voice_volume(float v) { audio_.voice_volume = v; }
+
+    // 状态查询（供外壳 UI 显示保存/读档确认等）。
+    // const std::string& error() const { return error_; } // 重复定义，已在 line 60 处声明
 
     // —— script::Host ——
     // 返回 false：指令已生效但需要暂停（.message/.wait）；再次 advance 会重试并通过。
@@ -100,8 +107,6 @@ private:
     void handle_stage(const std::string& args);
     void handle_message(const std::string& args);
     script::Script expand_includes(script::Script sc);  // #include 原位展开
-    bool save_globals(const std::string& path);         // 写入全局变量（JSON）
-    bool load_globals(const std::string& path);         // 读取全局变量（JSON）
 
     std::string asset_root_;
     script::Vm vm_;
@@ -121,6 +126,10 @@ private:
     bool wait_active_ = false;     // .wait 翻转：同上
     std::string error_;
     int unknown_directives_ = 0;   // 宽容跳过计数（诊断用）
+
+    // 序列化/反序列化（JSON 格式，用于完整存档/读档）
+    friend std::string serialize_runtime(const Runtime& rt);
+    friend bool deserialize_runtime(const std::string& json_str, Runtime& rt);
 };
 
 } // namespace runtime

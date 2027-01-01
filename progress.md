@@ -307,3 +307,8 @@ echo done
   ③advance 失败/结局经 ef_runtime_error/finished ABI 提示到 UI（不再原地空转）④首句语音随启动立即播
   ⑤\a/\v 控制标记从可见文本剥离（45 行受损；纯标记行静默放行）——全游戏链验证 19807 条 0 残留 finished=1。
   方法论：python 补丁经 heredoc 会吃反斜杠——C++ 字符字面量用 chr() 构造或事后 sed 校验。
+- 🎉🎉 自查批全功能 IPA 构建成功！run 52787665396 **success**（重试循环第 20 轮）。
+  含：全部轮 19-24 功能 + 自查批五修复（movie 取段/空标签防御/错误上屏/首句语音/控制标记剥离）
+  + chain 接续 + 台词语音 + 黑块闪屏化。artifact EfApp-unsigned-ipa。
+  下载页：https://github.com/ganyemuyouji/ef-ios/actions/runs/52787665396
+  待用户总验收；仅剩 CG 鉴赏（可取舍）。
